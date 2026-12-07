@@ -18,29 +18,21 @@ def hav(a, b, c, d):
 inbox = lambda x, y: 76.95 < x < 77.45 and 28.40 < y < 28.80
 stops = {e['id']: e for e in E if e['type'] == 'node'}
 rels = [e for e in E if e['type'] == 'relation']
-routes, stop_routes = {}, {}
+routes, stop_routes, way_routes = {}, {}, {}
 for r in rels:
     t = r['tags']; ref = t.get('ref') or t.get('name')
     for m in r['members']:
         if m['type'] == 'node' and m['ref'] in stops: stop_routes.setdefault(m['ref'], set()).add(ref)
-    if ref in routes: continue
-    lines, cur = [], []
-    for m in r['members']:
-        w = G.get(m['ref']) if m['type'] == 'way' else None
-        if not w: continue
-        pts = [(p['lon'], p['lat']) for p in w['geometry']]
-        if cur and pts[-1] == cur[-1]: pts.reverse()
-        if cur and pts[0] == cur[-1]: cur += pts[1:]
-        elif cur and pts[-1] == cur[0]: cur = pts[:-1]+cur
-        else:
-            if cur: lines.append(cur)
-            cur = pts
-    if cur: lines.append(cur)
-    clean = []
-    for l in lines:
-        l = [p for p in l if inbox(*p)]
-        if len(l) > 1: clean.append([[round(x, 5), round(y, 5)] for x, y in dp(l, 0.00012)])
-    routes[ref] = dict(name=(t.get('name') or '').strip(), frm=t.get('from', ''), to=t.get('to', ''), lines=clean)
+        if m['type'] == 'way' and m['ref'] in G: way_routes.setdefault(m['ref'], set()).add(ref)
+    routes.setdefault(ref, dict(frm=t.get('from', ''), to=t.get('to', '')))
+# group shared road segments (OSM ways) by the exact set of routes running on them
+groups = {}
+for wid, rs in way_routes.items():
+    pts = [(p['lon'], p['lat']) for p in G[wid]['geometry']]
+    pts = [p for p in pts if inbox(*p)]
+    if len(pts) < 2: continue
+    key = tuple(sorted(rs, key=lambda x: (len(x), x)))
+    groups.setdefault(key, []).append([[round(x, 5), round(y, 5)] for x, y in dp(pts, 0.00006)])
 venues = {}
 for v in D['venues']:
     near = []
@@ -57,5 +49,5 @@ for v in D['venues']:
         else: merged[k] = s
     venues[v['id']] = list(merged.values())[:6]
 used = {r for vs in venues.values() for s in vs for r in s['routes']}
-json.dump(dict(routes={k: v for k, v in routes.items() if k in used}, venues=venues), open(out, 'w'), ensure_ascii=False, separators=(',', ':'))
-print(len(used), 'routes;', {D['venues'][i]['name']: len(venues[D['venues'][i]['id']]) for i in range(len(D['venues']))})
+json.dump(dict(routes=routes, groups=[dict(r=list(k), l=v) for k, v in groups.items()], venues=venues), open(out, 'w'), ensure_ascii=False, separators=(',', ':'))
+print(len(routes), 'routes;', len(groups), 'groups;', {D['venues'][i]['name']: len(venues[D['venues'][i]['id']]) for i in range(len(D['venues']))})

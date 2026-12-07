@@ -5,7 +5,7 @@ Unofficial map of events listed on https://indiabiennale.culture.gov.in/ (scrape
 - `index.html`: Leaflet map + filterable programme list (loads `events.json` and `base.json`)
 - `events.json`: 170 events, 14 venues; each event's `occ` is `[from, to, startTime, endTime, place]`
 - `base.json`: simplified OpenStreetMap basemap (roads, Yamuna, parks, metro lines in line colours, monument grounds, neighbourhood names)
-- `buses.json`: bus stops within ~500 m of each venue and the routes serving them (OSM route relations)
+- `buses.json`: bus routes serving stops within ~500 m of each venue, grouped by the OSM road segments they share, plus each venue's nearby stops
 
 ## Re-scrape
 

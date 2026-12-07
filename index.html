@@ -80,8 +80,11 @@ input[type=date].chip{padding:4px 8px;font-size:14px}
 .stop>span{font-size:13px;color:var(--mute)}
 .stop>span b{color:var(--ink);font-weight:600}
 .rts{display:flex;flex-wrap:wrap;gap:4px}
-.rt{font:inherit;font-size:12px;font-weight:700;min-height:28px;min-width:40px;padding:3px 8px;border-radius:6px;border:0;color:#fff;background:var(--c);cursor:pointer;font-variant-numeric:tabular-nums}
-.rt[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px}
+.rt{display:inline-grid;place-items:center;font-size:12px;font-weight:700;min-height:26px;min-width:38px;padding:2px 7px;border-radius:6px;color:#fff;background:#3d8a5c;cursor:default;font-variant-numeric:tabular-nums}
+.rt:hover,.rt:focus-visible{background:#0d5b33;outline:2px solid var(--ink);outline-offset:1px}
+.leaflet-tooltip.btip{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 14px #0003;font:13px/1.4 Archivo,sans-serif;padding:8px 10px;width:290px;white-space:normal}
+.btip ul{margin:6px 0 2px;padding:0;list-style:none}.btip li{padding:1px 0}.btip li b{display:inline-block;min-width:44px;color:#2e7d4f}.btip li.hot{font-weight:600}.btip li.hot b{color:#fff;background:#0d5b33;border-radius:4px;padding:0 4px;min-width:0;margin-right:6px}.btip small{color:var(--mute)}
+.btog{display:flex;align-items:center;gap:6px;margin-top:4px;cursor:pointer}.btog input{margin:0;width:16px;height:16px;accent-color:#2e7d4f}.legend .btog i{margin:0}
 .bstop{background:none;border:0}
 .bstop i{position:absolute;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:4px;background:#1f6f5c;border:2px solid #fff;box-shadow:0 1px 4px #0005;display:grid;place-items:center;color:#fff;font:700 9px/1 Archivo,sans-serif;font-style:normal}
 /* map pins */
@@ -185,8 +188,7 @@ const BOOK='https://indiabiennale.culture.gov.in/booking-ticket/book?venueId=';
 const CATN={Exhibition:'Exhibition',Performance:'Performance / workshop',International:'International'};
 
 const st={q:'',d:'up',pick:'',cats:new Set(['Exhibition','Performance','International']),t:'any',venue:null};
-let D=null,V={},markers={},map=null,BUS=null,busLayer=null,busVenue=null,busSel=null;
-const BCOL=['#1f6f5c','#b5651d','#6a4c93','#c2185b','#00838f','#7c6f1e','#ad1457','#2e7d32','#5d4037','#d84315','#283593','#558b2f'];
+let D=null,V={},markers={},map=null,BUS=null,busVenue=null;
 
 function range(){
  const d=st.d;
@@ -264,29 +266,43 @@ function declutter(){
   if(hit)p.classList.add('hid');else kept.push(l)}
 }
 
-function busColor(ref){const rs=busRoutes(busVenue||'');const i=rs.indexOf(ref);return BCOL[(i<0?0:i)%BCOL.length]}
+const BUSC={light:{n:'#3d8a5c',h:'#0d5b33'},dark:{n:'#4a9d70',h:'#9be6bb'}};
+let busGroups=[],busStopL=null,hoverVenue=null,busChip=null,busOn=true,hoverSeg=null;
 function busRoutes(vid){const ss=BUS?.venues?.[vid]||[];const o=[];ss.forEach(s=>s.routes.forEach(r=>{if(!o.includes(r))o.push(r)}));return o}
+const routeDesc=r=>{const R=BUS?.routes?.[r]||{};return R.frm&&R.to?R.frm+' → '+R.to:''};
 function busBlock(vid){
  const ss=BUS?.venues?.[vid]||[];if(!ss.length)return'';
- const rs=busRoutes(vid);
- return '<div class="bus"><h5>Buses within 500 m <small>· tap a number to trace it</small></h5>'+ss.map(s=>'<div class="stop"><span><b>'+esc(s.name)+'</b> · '+s.m+' m</span><div class="rts">'+s.routes.map(r=>{const R=BUS.routes[r]||{};
-  return '<button class="rt" data-r="'+esc(r)+'" aria-pressed="'+(busSel===r)+'" style="--c:'+BCOL[rs.indexOf(r)%BCOL.length]+'" title="'+esc((R.frm&&R.to)?R.frm+' → '+R.to:(R.name||r))+'">'+esc(r)+'</button>'}).join('')+'</div></div>').join('')+'</div>';
+ return '<div class="bus"><h5>Buses within 500 m <small>· hover a number to see where it runs</small></h5>'+ss.map(s=>'<div class="stop"><span><b>'+esc(s.name)+'</b> · '+s.m+' m walk</span><div class="rts">'+s.routes.map(r=>'<span class="rt" tabindex="0" data-r="'+esc(r)+'" title="'+esc(routeDesc(r))+'">'+esc(r)+'</span>').join('')+'</div></div>').join('')+'</div>';
 }
-function drawBuses(vid){
- if(!map||!BUS)return;
- if(busLayer){busLayer.remove();busLayer=null}
- busVenue=vid;if(!vid){busSel=null;return}
- const ss=BUS.venues[vid]||[],rs=busRoutes(vid);busLayer=L.layerGroup();
- rs.forEach((r,i)=>{const R=BUS.routes[r];if(!R)return;const on=!busSel||busSel===r;
-  const ll=R.lines.map(l=>l.map(p=>[p[1],p[0]]));
-  if(busSel===r)L.polyline(ll,{interactive:false,color:'#fff',weight:8,opacity:.9}).addTo(busLayer);
-  L.polyline(ll,{interactive:false,color:BCOL[i%BCOL.length],weight:busSel===r?4.5:2.6,opacity:on?(busSel?1:.75):.12,dashArray:busSel===r?null:'7 5'}).addTo(busLayer)});
- ss.forEach(s=>L.marker([s.lat,s.lng],{keyboard:false,icon:L.divIcon({className:'bstop',iconSize:[0,0],html:'<i>B</i>'})}).bindTooltip(esc(s.name)+': '+esc(s.routes.join(', ')),{direction:'top',offset:[0,-8]}).addTo(busLayer));
- busLayer.addTo(map);
+const curVenue=()=>hoverVenue||busVenue;
+function tipHtml(rs){
+ const v=curVenue(),hot=v?new Set(busRoutes(v)):null;
+ const list=rs.slice().sort((a,b)=>(hot?(hot.has(b)-hot.has(a)):0));
+ const k=hot?list.filter(r=>hot.has(r)).length:0;
+ return '<b>'+rs.length+' bus route'+(rs.length>1?'s':'')+' on this road</b>'+(hot?'<br><small>'+k+' stop near '+esc(V[v].name)+'</small>':'')+
+  '<ul>'+list.slice(0,10).map(r=>'<li class="'+(hot&&hot.has(r)?'hot':'')+'"><b>'+esc(r)+'</b> '+esc(routeDesc(r))+'</li>').join('')+'</ul>'+(list.length>10?'<small>+'+(list.length-10)+' more</small>':'');
 }
-document.addEventListener('click',e=>{const b=e.target.closest('.rt');if(!b)return;const r=b.dataset.r;busSel=busSel===r?null:r;
- document.querySelectorAll('.rt').forEach(x=>x.setAttribute('aria-pressed',x.dataset.r===busSel));drawBuses(busVenue);
- if(busSel&&BUS.routes[r]?.lines.length){const bb=L.latLngBounds(BUS.routes[r].lines.flat().map(p=>[p[1],p[0]]));map.flyToBounds(bb.extend([V[busVenue].lat,V[busVenue].lng]),{padding:[40,40],duration:.6})}});
+function styleBus(){
+ if(!busGroups.length)return;const P=BUSC[isDark()?'dark':'light'],v=curVenue(),hot=v?new Set(busRoutes(v)):null;
+ busGroups.forEach(pl=>{const n=pl.r.length;let w=1+Math.min(6,Math.sqrt(n)*1.1),c=P.n,o=busOn?.5:0;
+  if(busOn&&busChip){if(pl.r.includes(busChip)){c=P.h;o=1;w+=2.5}else o=.08}
+  else if(busOn&&hoverSeg){if(pl.r.some(r=>hoverSeg.includes(r))){c=P.h;o=.9;w+=1}else o=.12}
+  else if(busOn&&hot){if(pl.r.some(r=>hot.has(r))){c=P.h;o=.95;w+=1.5}else o=.1}
+  pl.setStyle({color:c,opacity:o,weight:w})});
+ if(busStopL){busStopL.remove();busStopL=null}
+ if(busOn&&v&&BUS.venues[v]){busStopL=L.layerGroup((BUS.venues[v]).map(s=>L.marker([s.lat,s.lng],{keyboard:false,icon:L.divIcon({className:'bstop',iconSize:[0,0],html:'<i>B</i>'})}).bindTooltip('<b>'+esc(s.name)+'</b> · '+s.m+' m<br>'+esc(s.routes.join(', ')),{direction:'top',offset:[0,-8],className:'btip'}))).addTo(map)}
+}
+function initBuses(){
+ if(!BUS?.groups)return;const r=L.canvas({padding:.4,tolerance:7});
+ busGroups=BUS.groups.map(g=>{const pl=L.polyline(g.l.map(l=>l.map(p=>[p[1],p[0]])),{renderer:r,lineCap:'round',lineJoin:'round',bubblingMouseEvents:false});
+  pl.r=g.r;pl.on('mouseover',()=>{if(busOn){hoverSeg=g.r;styleBus()}});pl.on('mouseout',()=>{hoverSeg=null;styleBus()});pl.on('click',e=>{if(busOn)pl.openTooltip(e.latlng)});pl.bindTooltip(()=>busOn?tipHtml(g.r):'',{sticky:true,className:'btip',direction:'auto',offset:[14,0]});return pl.addTo(map)});
+ styleBus();
+}
+function drawBuses(vid){busVenue=vid;styleBus()}
+document.addEventListener('mouseover',e=>{const c=e.target.closest?.('.rt');if(c&&busChip!==c.dataset.r){busChip=c.dataset.r;styleBus()}});
+document.addEventListener('mouseout',e=>{if(e.target.closest?.('.rt')&&busChip){busChip=null;styleBus()}});
+document.addEventListener('focusin',e=>{const c=e.target.closest?.('.rt');if(c){busChip=c.dataset.r;styleBus()}});
+document.addEventListener('focusout',e=>{if(e.target.closest?.('.rt')){busChip=null;styleBus()}});
 function showDetail(id){
  const e=D.events.find(x=>x.id===id);if(!e)return;const v=V[e.venue];
  const up=e.occ.filter(o=>o[1]>=TODAY),past=e.occ.length-up.length;
@@ -309,11 +325,11 @@ function showDetail(id){
   '<p class="note">From the official listing as of 7 Dec 2026. Timings can change.</p></div>';
  const d=$('#detail');d.classList.add('open');d.setAttribute('aria-hidden','false');d.scrollTop=0;
  $('#back').focus({preventScroll:true});
- if(busVenue!==v.id){busSel=null;drawBuses(v.id)}
+ if(busVenue!==v.id)drawBuses(v.id);
  if(map)map.panTo([v.lat,v.lng]);
 }
-function closeDetail(){const d=$('#detail');if(!d.classList.contains('open'))return;d.classList.remove('open');d.setAttribute('aria-hidden','true');if(busVenue!==st.venue){busSel=null;drawBuses(st.venue)}}
-function pickVenue(id){st.venue=st.venue===id?null:id;closeDetail();busSel=null;drawBuses(st.venue);renderList();$('#list').scrollTop=0;
+function closeDetail(){const d=$('#detail');if(!d.classList.contains('open'))return;d.classList.remove('open');d.setAttribute('aria-hidden','true');if(busVenue!==st.venue)drawBuses(st.venue);}
+function pickVenue(id){st.venue=st.venue===id?null:id;closeDetail();drawBuses(st.venue);renderList();$('#list').scrollTop=0;
  if(st.venue&&map)map.flyTo([V[id].lat,V[id].lng],Math.max(map.getZoom(),14),{duration:.5})}
 
 // events
@@ -341,7 +357,7 @@ const base={};let metroL=[];
 function styleBase(){const P=PAL[isDark()?'dark':'light'];
  for(const k in base){const s=SPEC[k];if(!s)continue;const c=P[s.c||k];
   base[k].setStyle(s.fill?{stroke:!!s.e,color:P[s.e],weight:1,fill:true,fillColor:c,fillOpacity:1,fillRule:'nonzero'}:{color:c,weight:s.w,opacity:1,dashArray:s.dash||null})}
- metroL.forEach(l=>l.setStyle({opacity:isDark()?.8:.95}));
+ metroL.forEach(l=>l.setStyle({opacity:isDark()?.8:.95}));styleBus();
  if(base._stn)base._stn.eachLayer(l=>l.setStyle({color:P.stn,fillColor:P.stnF}))}
 const shortName=n=>n.length<=26?n:n.split(/\s+/).filter(w=>/^[A-Z]/.test(w)).map(w=>w[0]).join('');
 function initMap(B){
@@ -356,6 +372,7 @@ function initMap(B){
   const ll=LL(B[SRC[k]||k]);
   base[k]=SPEC[k].fill?L.polygon(ll,{renderer:rnd,interactive:false}):L.polyline(ll,{renderer:rnd,interactive:false,lineCap:'round',lineJoin:'round'});
   base[k].addTo(map)}
+ initBuses();
  metroL=(B.metro||[]).map(([c,g])=>L.polyline(LL(g),{renderer:rnd,interactive:false,color:c,weight:3.2,lineCap:'round',lineJoin:'round'}).addTo(map));
  base._stn=L.layerGroup(Object.entries(B.stations||{}).map(([n,p])=>L.circleMarker([p[1],p[0]],{renderer:rnd,radius:3,weight:1.6,fillOpacity:1,interactive:false}).bindTooltip(n.replace(/ metro station/i,''),{permanent:true,direction:'right',className:'stn',offset:[4,0]}))).addTo(map);
  for(const [n,x,y,t] of (B.places||[]))L.marker([y,x],{interactive:false,keyboard:false,icon:L.divIcon({className:'place t'+t,iconSize:[0,0],html:'<span>'+esc(n)+'</span>'})}).addTo(map);
@@ -368,9 +385,9 @@ function initMap(B){
  for(const v of D.venues){
   pts.push([v.lat,v.lng]);
   const m=L.marker([v.lat,v.lng],{icon:L.divIcon({className:'vpin drop',iconSize:[0,0],html:'<div class="pin" style="--dl:'+(D.venues.indexOf(v)*0.04).toFixed(2)+'s"><b><em>0</em></b><span class="lbl">'+esc(shortName(v.name))+'</span></div>'}),keyboard:true,title:v.name});
-  m.on('click',()=>pickVenue(v.id));m.addTo(map);markers[v.id]=m}
+  m.on('click',()=>pickVenue(v.id));m.on('mouseover',()=>{hoverVenue=v.id;styleBus()});m.on('mouseout',()=>{hoverVenue=null;styleBus()});m.addTo(map);markers[v.id]=m}
  map.fitBounds(pts,{padding:[30,30]});
- const lg=L.control({position:'bottomright'});lg.onAdd=()=>{const d=L.DomUtil.create('div','legend');d.innerHTML='<div><span class="ring"></span>Ring: <b style="color:var(--ind)">performances</b> · <b style="color:var(--red)">exhibitions</b> · <b style="color:var(--teal)">intl</b></div><div>Number = events matching your filters</div><div class="sw">'+['#FFDF00','#4169E1','#553592','#CC338B','#FC8EAC','#FF4040','#008000','#FF8C00'].map(c=>'<i style="background:'+c+'"></i>').join('')+'</div><div>Metro lines · <span style="color:#c45a3f">■</span> monument grounds</div><div><b style="background:#1f6f5c;color:#fff;border-radius:3px;padding:0 3px;font-size:10px">B</b> bus stops, shown for the venue you pick</div>';return d};lg.addTo(map);
+ const lg=L.control({position:'bottomright'});lg.onAdd=()=>{const d=L.DomUtil.create('div','legend');d.innerHTML='<div><span class="ring"></span>Ring: <b style="color:var(--ind)">performances</b> · <b style="color:var(--red)">exhibitions</b> · <b style="color:var(--teal)">intl</b></div><div>Number = events matching your filters</div><div class="sw">'+['#FFDF00','#4169E1','#553592','#CC338B','#FC8EAC','#FF4040','#008000','#FF8C00'].map(c=>'<i style="background:'+c+'"></i>').join('')+'</div><div>Metro lines · <span style="color:#c45a3f">■</span> monument grounds</div><label class="btog"><input type="checkbox" id="busOn" checked> <i style="background:#3d8a5c;height:5px"></i>Bus routes · hover a road or venue</label>';return d};lg.addTo(map);L.DomEvent.disableClickPropagation(lg.getContainer());$('#busOn').addEventListener('change',e=>{busOn=e.target.checked;styleBus()});
  const zoomCls=()=>{const z=map.getZoom(),c=map.getContainer();c.classList.toggle('zl',z>=11.5);c.classList.toggle('zs',z>=15);c.classList.toggle('zm',z>=13.5);spread();requestAnimationFrame(declutter)};
  map.on('zoomend',zoomCls);zoomCls();renderList();
 }
