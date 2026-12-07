@@ -1,0 +1,6 @@
+[out:json][timeout:120];
+(
+ relation["route"="subway"](28.48,77.13,28.69,77.31);
+ relation["route"="light_rail"](28.48,77.13,28.69,77.31);
+);
+out body;

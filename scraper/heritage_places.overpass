@@ -1,0 +1,8 @@
+[out:json][timeout:120];
+(
+ way["historic"~"^(fort|castle|monument|tomb|archaeological_site|ruins|city_gate|memorial)$"](28.48,77.13,28.69,77.31);
+ relation["historic"~"^(fort|castle|archaeological_site|ruins|tomb)$"](28.48,77.13,28.69,77.31);
+ way["tourism"="attraction"]["building"!~"."](28.48,77.13,28.69,77.31);
+ node["place"~"^(suburb|neighbourhood|quarter)$"](28.48,77.13,28.69,77.31);
+);
+out geom;

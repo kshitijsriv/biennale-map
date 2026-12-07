@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Biennale Events Map</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&family=Fraunces:ital,opsz,wght@1,9..144,400..600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 /* VOICE: a helpful festival guide; calm, exact, quick to scan.
@@ -15,7 +15,7 @@
    LAYOUT: the map fills the screen; a programme panel sits on the left (stacked under the map on phones); event details slide over the list. */
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#111418);--ink:light-dark(#1d1a17,#ecebe8);--mute:light-dark(#5a534b,#a7a39d);--line:light-dark(#e6e1da,#262a30);
---chip:light-dark(#f3efe9,#1b1f25);--red:light-dark(#a93b25,#e0694f);--redd:light-dark(#8a2c19,#3a1610);--ind:light-dark(#3949ab,#8c9eff);--teal:light-dark(#0f7d72,#4fc2b5);--land:light-dark(#ece8e1,#171a1f)}
+--chip:light-dark(#f3efe9,#1b1f25);--red:light-dark(#a93b25,#e0694f);--redd:light-dark(#8a2c19,#3a1610);--ind:light-dark(#3949ab,#8c9eff);--teal:light-dark(#0f7d72,#4fc2b5);--land:light-dark(#f3e9dc,#191613);--place:light-dark(#8b6c50,#a8927c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -26,7 +26,7 @@ header p{margin:0;font-size:13px;opacity:.85}
 header a{color:#fff}
 .app{flex:1;display:grid;grid-template-columns:minmax(330px,420px) minmax(0,1fr);min-height:0}
 aside{position:relative;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--bg)}
-#map{background:var(--land);min-height:0;font:inherit}
+#map{background:var(--land);min-height:0;font:inherit;position:relative}
 .filters{padding:12px 16px 8px;border-bottom:1px solid var(--line);display:grid;gap:8px}
 .search{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--chip);color:var(--ink)}
 .search:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
@@ -72,16 +72,39 @@ input[type=date].chip{padding:4px 8px;font-size:14px}
 .btn{display:inline-flex;align-items:center;min-height:42px;padding:8px 14px;border-radius:10px;background:var(--red);color:#fff;text-decoration:none;font-weight:600;font-size:14px}
 .btn.alt{background:var(--chip);color:var(--ink);border:1px solid var(--line)}
 .note{font-size:12px;color:var(--mute);margin-top:22px}
+.bus{margin:0;padding:12px 16px;border-bottom:1px solid var(--line);background:light-dark(#fbf7f1,#16130f)}
+.detail .bus{margin:6px 0 0;padding:0;border:0;background:none}
+.bus h5{margin:0 0 8px;font-size:13px;font-weight:700}
+.bus h5 small{font-weight:500;color:var(--mute)}
+.stop{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin-bottom:9px}
+.stop>span{font-size:13px;color:var(--mute)}
+.stop>span b{color:var(--ink);font-weight:600}
+.rts{display:flex;flex-wrap:wrap;gap:4px}
+.rt{font:inherit;font-size:12px;font-weight:700;min-height:28px;min-width:40px;padding:3px 8px;border-radius:6px;border:0;color:#fff;background:var(--c);cursor:pointer;font-variant-numeric:tabular-nums}
+.rt[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px}
+.bstop{background:none;border:0}
+.bstop i{position:absolute;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:4px;background:#1f6f5c;border:2px solid #fff;box-shadow:0 1px 4px #0005;display:grid;place-items:center;color:#fff;font:700 9px/1 Archivo,sans-serif;font-style:normal}
 /* map pins */
 .vpin{background:none;border:0}
 .pin{position:absolute;left:0;top:0;transform:translate(calc(-50% + var(--dx,0px)),calc(-50% + var(--dy,0px)));display:flex;align-items:center;gap:6px;cursor:pointer;transition:transform .2s}
-.pin b{display:grid;place-items:center;width:var(--s);height:var(--s);border-radius:50%;background:var(--red);color:#fff;font-size:13px;font-weight:700;border:2px solid var(--bg);box-shadow:0 2px 6px #0004}
-.pin .lbl{position:absolute;left:calc(var(--s) + 4px);white-space:nowrap;font-size:12px;font-weight:650;color:var(--ink);text-shadow:0 0 3px var(--land),0 0 3px var(--land),0 0 3px var(--land);display:none}
+.pin b{display:grid;place-items:center;width:var(--s);height:var(--s);border-radius:50%;background:var(--ring,var(--red));box-shadow:0 3px 8px #3a1a0c55,0 0 0 2px var(--bg);transition:transform .2s}
+.pin em{display:grid;place-items:center;width:calc(var(--s) - 9px);height:calc(var(--s) - 9px);border-radius:50%;background:#241b16;color:#fff;font-style:normal;font-size:13px;font-weight:750;font-stretch:85%}
+.pin .lbl{position:absolute;left:calc(var(--s) + 5px);white-space:nowrap;font-size:12.5px;font-weight:700;color:var(--ink);text-shadow:0 0 3px var(--land),0 0 3px var(--land),0 0 3px var(--land),0 0 3px var(--land);display:none}
 .zl .pin .lbl{display:block}.zl .pin.hid .lbl{display:none}.pin:hover .lbl,.pin.sel .lbl,.zl .pin.sel.hid .lbl{display:block}
 .pin:hover,.pin.sel{z-index:2}
-.pin.zero b{background:var(--mute);opacity:.55}
+.pin:hover b{transform:scale(1.12)}
+.pin.zero b{--ring:var(--mute)!important;opacity:.45}
+.pin.zero em{background:var(--mute)}
 .pin.zero .lbl{opacity:.6}
-.pin.sel b{background:var(--ink);color:var(--bg);box-shadow:0 0 0 4px color-mix(in srgb,var(--red) 50%,transparent)}
+.pin.sel b{transform:scale(1.18);box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink),0 6px 14px #0005}
+.vpin.drop .pin{animation:drop .5s cubic-bezier(.3,1.6,.5,1) backwards;animation-delay:var(--dl,0s)}
+@keyframes drop{from{opacity:0;translate:0 -18px}}
+.place{background:none;border:0}
+.place span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:italic 500 13px/1 Fraunces,Georgia,serif;color:var(--place);text-shadow:0 0 3px var(--land),0 0 3px var(--land);pointer-events:none;letter-spacing:.01em}
+.place.t2 span{font-size:11.5px;opacity:.85;display:none}
+.zm .place.t2 span{display:block}
+.place.river span{color:light-dark(#3f86ab,#5ea4c9);font-size:15px;rotate:-62deg}
+#map::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:450;box-shadow:inset 0 0 90px light-dark(#7a502a22,#0008);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .3 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
 .leaflet-container{background:var(--land)}
 .leaflet-tooltip.stn{background:none;border:0;box-shadow:none;padding:0;font-size:11px;color:var(--mute);text-shadow:0 0 2px var(--land),0 0 2px var(--land);display:none}
 .leaflet-tooltip.stn::before{display:none}
@@ -90,7 +113,10 @@ input[type=date].chip{padding:4px 8px;font-size:14px}
 .leaflet-control-attribution a{color:var(--mute)!important}
 .leaflet-bar a{background:var(--bg);color:var(--ink);border-color:var(--line)}
 .legend{background:var(--bg);color:var(--ink);padding:8px 10px;border-radius:8px;font-size:12px;box-shadow:0 1px 4px #0003;line-height:1.7}
-.legend i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:3px}
+.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:2px}
+.legend .sw{display:flex;gap:3px;margin:2px 0 4px}.legend .sw i{width:12px;margin:0}
+.legend .ring{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-3px;background:conic-gradient(var(--ind) 0 40%,var(--red) 0 95%,var(--teal) 0)}
+.leaflet-control-scale-line{background:color-mix(in srgb,var(--bg) 75%,transparent);border-color:var(--place);color:var(--ink)}
 .loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px}
 @media(max-width:760px){
  body{overflow:auto;display:block}
@@ -103,7 +129,7 @@ input[type=date].chip{padding:4px 8px;font-size:14px}
  .legend{display:none}
  header p{font-size:12px}
 }
-@media(prefers-reduced-motion:reduce){.detail,.pin{transition:none}}
+@media(prefers-reduced-motion:reduce){.detail,.pin,.pin b{transition:none}.vpin.drop .pin{animation:none}}
 </style>
 </head>
 <body>
@@ -159,7 +185,8 @@ const BOOK='https://indiabiennale.culture.gov.in/booking-ticket/book?venueId=';
 const CATN={Exhibition:'Exhibition',Performance:'Performance / workshop',International:'International'};
 
 const st={q:'',d:'up',pick:'',cats:new Set(['Exhibition','Performance','International']),t:'any',venue:null};
-let D=null,V={},markers={},map=null;
+let D=null,V={},markers={},map=null,BUS=null,busLayer=null,busVenue=null,busSel=null;
+const BCOL=['#1f6f5c','#b5651d','#6a4c93','#c2185b','#00838f','#7c6f1e','#ad1457','#2e7d32','#5d4037','#d84315','#283593','#558b2f'];
 
 function range(){
  const d=st.d;
@@ -218,35 +245,60 @@ function renderList(){
  let h=Object.keys(groups).sort().map(k=>head(dayName(k),groups[k].length)+groups[k].map(item).join('')).join('');
  if(ongoing.length)h+=head('Ongoing exhibitions · open daily',ongoing.length)+ongoing.map(item).join('');
  if(tba.length)h+=head('Dates to be announced',tba.length)+tba.map(item).join('');
- $('#list').innerHTML=h||'<div class="empty">Nothing matches these filters. Try another date or clear the search.</div>';
- const per={};all.forEach(e=>per[e.venue]=(per[e.venue]||0)+1);
- for(const id in markers){const el=markers[id].getElement();if(!el)continue;const p=el.querySelector('.pin');const n=per[id]||0;
-  p.querySelector('b').textContent=n;p.classList.toggle('zero',!n);p.classList.toggle('sel',st.venue===id);
-  p.style.setProperty('--s',(24+Math.min(18,Math.sqrt(n)*3))+'px');markers[id].setZIndexOffset(st.venue===id?1000:n)}
+ $('#list').innerHTML=(st.venue?busBlock(st.venue):'')+(h||'<div class="empty">Nothing matches these filters. Try another date or clear the search.</div>');
+ const per={};all.forEach(e=>{const p=per[e.venue]=per[e.venue]||{n:0,Performance:0,Exhibition:0,International:0};p.n++;p[e.cat]++});
+ for(const id in markers){const el=markers[id].getElement();if(!el)continue;const p=el.querySelector('.pin');const c=per[id]||{n:0},n=c.n;
+  p.querySelector('em').textContent=n;p.classList.toggle('zero',!n);p.classList.toggle('sel',st.venue===id);
+  if(n){const a=c.Performance/n*100,b=a+c.Exhibition/n*100;p.querySelector('b').style.setProperty('--ring','conic-gradient(var(--ind) 0 '+a+'%,var(--red) 0 '+b+'%,var(--teal) 0)')}
+  p.style.setProperty('--s',(30+Math.min(20,Math.sqrt(n)*3))+'px');markers[id].setZIndexOffset(st.venue===id?1000:n)}
  if(map)requestAnimationFrame(declutter);
 }
 function declutter(){
  const ps=Object.values(markers).map(m=>m.getElement()?.querySelector('.pin')).filter(Boolean);
  ps.forEach(p=>p.classList.remove('hid'));
  if(!map.getContainer().classList.contains('zl'))return;
- ps.sort((x,y)=>(+y.querySelector('b').textContent)-(+x.querySelector('b').textContent));
+ ps.sort((x,y)=>(+y.querySelector('em').textContent)-(+x.querySelector('em').textContent));
  const kept=ps.map(p=>p.querySelector('b').getBoundingClientRect());
  for(const p of ps){const l=p.querySelector('.lbl').getBoundingClientRect();
   const hit=kept.some(k=>!(l.right<k.left||l.left>k.right||l.bottom<k.top||l.top>k.bottom));
   if(hit)p.classList.add('hid');else kept.push(l)}
 }
 
+function busColor(ref){const rs=busRoutes(busVenue||'');const i=rs.indexOf(ref);return BCOL[(i<0?0:i)%BCOL.length]}
+function busRoutes(vid){const ss=BUS?.venues?.[vid]||[];const o=[];ss.forEach(s=>s.routes.forEach(r=>{if(!o.includes(r))o.push(r)}));return o}
+function busBlock(vid){
+ const ss=BUS?.venues?.[vid]||[];if(!ss.length)return'';
+ const rs=busRoutes(vid);
+ return '<div class="bus"><h5>Buses within 500 m <small>· tap a number to trace it</small></h5>'+ss.map(s=>'<div class="stop"><span><b>'+esc(s.name)+'</b> · '+s.m+' m</span><div class="rts">'+s.routes.map(r=>{const R=BUS.routes[r]||{};
+  return '<button class="rt" data-r="'+esc(r)+'" aria-pressed="'+(busSel===r)+'" style="--c:'+BCOL[rs.indexOf(r)%BCOL.length]+'" title="'+esc((R.frm&&R.to)?R.frm+' → '+R.to:(R.name||r))+'">'+esc(r)+'</button>'}).join('')+'</div></div>').join('')+'</div>';
+}
+function drawBuses(vid){
+ if(!map||!BUS)return;
+ if(busLayer){busLayer.remove();busLayer=null}
+ busVenue=vid;if(!vid){busSel=null;return}
+ const ss=BUS.venues[vid]||[],rs=busRoutes(vid);busLayer=L.layerGroup();
+ rs.forEach((r,i)=>{const R=BUS.routes[r];if(!R)return;const on=!busSel||busSel===r;
+  const ll=R.lines.map(l=>l.map(p=>[p[1],p[0]]));
+  if(busSel===r)L.polyline(ll,{interactive:false,color:'#fff',weight:8,opacity:.9}).addTo(busLayer);
+  L.polyline(ll,{interactive:false,color:BCOL[i%BCOL.length],weight:busSel===r?4.5:2.6,opacity:on?(busSel?1:.75):.12,dashArray:busSel===r?null:'7 5'}).addTo(busLayer)});
+ ss.forEach(s=>L.marker([s.lat,s.lng],{keyboard:false,icon:L.divIcon({className:'bstop',iconSize:[0,0],html:'<i>B</i>'})}).bindTooltip(esc(s.name)+': '+esc(s.routes.join(', ')),{direction:'top',offset:[0,-8]}).addTo(busLayer));
+ busLayer.addTo(map);
+}
+document.addEventListener('click',e=>{const b=e.target.closest('.rt');if(!b)return;const r=b.dataset.r;busSel=busSel===r?null:r;
+ document.querySelectorAll('.rt').forEach(x=>x.setAttribute('aria-pressed',x.dataset.r===busSel));drawBuses(busVenue);
+ if(busSel&&BUS.routes[r]?.lines.length){const bb=L.latLngBounds(BUS.routes[r].lines.flat().map(p=>[p[1],p[0]]));map.flyToBounds(bb.extend([V[busVenue].lat,V[busVenue].lng]),{padding:[40,40],duration:.6})}});
 function showDetail(id){
  const e=D.events.find(x=>x.id===id);if(!e)return;const v=V[e.venue];
- const occ=e.occ.map(o=>'<li class="'+(o[1]<TODAY?'past':'')+'"><span>'+esc(o[0]===o[1]?fmtD(o[0],1,1):fmtD(o[0],0,0)+' – '+fmtD(o[1],0,1))+(o[4]?' · '+esc(o[4]):'')+'</span><span class="t">'+esc(tr(o))+'</span></li>').join('');
+ const up=e.occ.filter(o=>o[1]>=TODAY),past=e.occ.length-up.length;
+ const occ=(up.length?up:e.occ).map(o=>'<li class="'+(o[1]<TODAY?'past':'')+'"><span>'+esc(o[0]===o[1]?fmtD(o[0],1,1):fmtD(o[0],0,0)+' – '+fmtD(o[1],0,1))+(o[4]?' · '+esc(o[4]):'')+'</span><span class="t">'+esc(tr(o))+'</span></li>').join('');
  const price=e.price?'From ₹'+e.price.toLocaleString('en-IN'):(e.ticketed===false?'Free':'');
  const metro=(v.reach||[]).find(r=>/metro/i.test(r.mode||''));
  const long=e.about.length>420;
  $('#detail').innerHTML='<div class="dtop"><button class="back" id="back">← Back to list</button></div><div class="dbody">'+
   '<span class="tag c-'+esc(e.cat)+'">'+esc(CATN[e.cat])+'</span><h2>'+esc(e.name)+'</h2>'+(e.org?'<p class="org">'+esc(e.org)+'</p>':'')+
-  '<h4>When</h4>'+(occ?'<ul class="when">'+occ+'</ul>':'<p>Dates to be announced.</p>')+
+  '<h4>When</h4>'+(occ?'<ul class="when">'+occ+'</ul>'+(up.length&&past?'<p class="note" style="margin-top:6px">'+past+' earlier '+(past>1?'dates have':'date has')+' passed.</p>':''):'<p>Dates to be announced.</p>')+
   '<h4>Where</h4><p style="margin:0"><b>'+esc(v.name)+'</b><br>'+esc(v.address)+(v.approx?' <small>(location approximate)</small>':'')+'</p>'+
-  (metro?'<p style="font-size:14px;color:var(--mute);margin:6px 0 0">'+esc(metro.text)+'</p>':'')+
+  (metro?'<p style="font-size:14px;color:var(--mute);margin:6px 0 0">'+esc(metro.text)+'</p>':'')+busBlock(v.id)+
   (price||e.pass_?'<h4>Tickets</h4><p style="margin:0">'+esc([price,e.pass_?'Included with the Biennale Pass':''].filter(Boolean).join(' · '))+'</p>':'')+
   (e.artists.length?'<h4>Artists</h4><p style="margin:0">'+esc(e.artists.join(', '))+'</p>':'')+
   (e.curators.length?'<h4>Curators</h4><p style="margin:0">'+esc(e.curators.join(', '))+'</p>':'')+
@@ -257,10 +309,11 @@ function showDetail(id){
   '<p class="note">From the official listing as of 7 Dec 2026. Timings can change.</p></div>';
  const d=$('#detail');d.classList.add('open');d.setAttribute('aria-hidden','false');d.scrollTop=0;
  $('#back').focus({preventScroll:true});
+ if(busVenue!==v.id){busSel=null;drawBuses(v.id)}
  if(map)map.panTo([v.lat,v.lng]);
 }
-function closeDetail(){const d=$('#detail');d.classList.remove('open');d.setAttribute('aria-hidden','true')}
-function pickVenue(id){st.venue=st.venue===id?null:id;closeDetail();renderList();$('#list').scrollTop=0;
+function closeDetail(){const d=$('#detail');if(!d.classList.contains('open'))return;d.classList.remove('open');d.setAttribute('aria-hidden','true');if(busVenue!==st.venue){busSel=null;drawBuses(st.venue)}}
+function pickVenue(id){st.venue=st.venue===id?null:id;closeDetail();busSel=null;drawBuses(st.venue);renderList();$('#list').scrollTop=0;
  if(st.venue&&map)map.flyTo([V[id].lat,V[id].lng],Math.max(map.getZoom(),14),{duration:.5})}
 
 // events
@@ -281,13 +334,15 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDetail()});
 
 // map
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
-const PAL={light:{park:'#d3e2c4',water:'#a8cde0',major:'#ffffff',primary:'#ffffff',secondary:'#f9f7f3',rail:'#b3aba0',metro:'#8a7cb8',stn:'#8a7cb8'},
- dark:{park:'#1e2a21',water:'#1b3446',major:'#3a4049',primary:'#2f353d',secondary:'#262b32',rail:'#3d424a',metro:'#6c5f9a',stn:'#8a7cb8'}};
-const SPEC={park:{fill:1,w:0},water:{fill:1,w:0},river:{w:4,c:'water'},rail:{w:1,dash:'4 3'},secondary:{w:1.2},primary:{w:2.4},major:{w:3.6},metro:{w:1.6,op:.75}};
-const base={};
+const PAL={light:{park:'#bcd8a0',parkE:'#97bf7b',water:'#7fbcd9',major:'#ffffff',majorC:'#e3cdb3',primary:'#ffffff',primaryC:'#eadbc8',secondary:'#fbf5ec',rail:'#c4b19c',her:'#e0896d',herE:'#b5492f',stn:'#4a3b30',stnF:'#fff'},
+ dark:{park:'#25341f',parkE:'#2f4527',water:'#1f4a63',major:'#4a4037',majorC:'#2a241f',primary:'#3b332c',primaryC:'#241f1b',secondary:'#2c2621',rail:'#463d34',her:'#7d3826',herE:'#a5503a',stn:'#c9b8a6',stnF:'#191613'}};
+const SPEC={park:{fill:1,e:'parkE'},water:{fill:1},heritage:{fill:1,c:'her',e:'herE'},river:{w:7,c:'water'},rail:{w:1.2,dash:'5 4'},secondary:{w:1.3},primaryC:{w:4.6},primary:{w:2.8},majorC:{w:6.4},major:{w:4.2}};
+const base={};let metroL=[];
 function styleBase(){const P=PAL[isDark()?'dark':'light'];
- for(const k in base){if(!SPEC[k])continue;const s=SPEC[k],c=P[s.c||k];base[k].setStyle(s.fill?{stroke:false,fill:true,fillColor:c,fillOpacity:1,fillRule:'nonzero'}:{color:c,weight:s.w,opacity:s.op||1,dashArray:s.dash||null})}
- if(base._stn)base._stn.eachLayer(l=>l.setStyle({color:P.stn,fillColor:isDark()?'#111418':'#fff'}))}
+ for(const k in base){const s=SPEC[k];if(!s)continue;const c=P[s.c||k];
+  base[k].setStyle(s.fill?{stroke:!!s.e,color:P[s.e],weight:1,fill:true,fillColor:c,fillOpacity:1,fillRule:'nonzero'}:{color:c,weight:s.w,opacity:1,dashArray:s.dash||null})}
+ metroL.forEach(l=>l.setStyle({opacity:isDark()?.8:.95}));
+ if(base._stn)base._stn.eachLayer(l=>l.setStyle({color:P.stn,fillColor:P.stnF}))}
 const shortName=n=>n.length<=26?n:n.split(/\s+/).filter(w=>/^[A-Z]/.test(w)).map(w=>w[0]).join('');
 function initMap(B){
  $('#mload')?.remove();
@@ -295,22 +350,28 @@ function initMap(B){
  map.attributionControl.setPrefix(false);
  map.attributionControl.addAttribution('Basemap © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · Events: indiabiennale.culture.gov.in');
  const rnd=L.canvas({padding:.4});
- for(const k of ['park','water','river','rail','secondary','primary','major','metro']){
-  const g=B[k]||[];const ll=g.map(line=>line.map(p=>[p[1],p[0]]));
+ const LL=g=>(g||[]).map(line=>line.map(p=>[p[1],p[0]]));
+ const SRC={primaryC:'primary',majorC:'major'};
+ for(const k of ['park','water','heritage','river','rail','secondary','primaryC','majorC','primary','major']){
+  const ll=LL(B[SRC[k]||k]);
   base[k]=SPEC[k].fill?L.polygon(ll,{renderer:rnd,interactive:false}):L.polyline(ll,{renderer:rnd,interactive:false,lineCap:'round',lineJoin:'round'});
   base[k].addTo(map)}
- base._stn=L.layerGroup(Object.entries(B.stations||{}).map(([n,p])=>L.circleMarker([p[1],p[0]],{renderer:rnd,radius:2.5,weight:1.5,fillOpacity:1,interactive:false}).bindTooltip(n.replace(/ metro station/i,''),{permanent:true,direction:'right',className:'stn',offset:[4,0]}))).addTo(map);
+ metroL=(B.metro||[]).map(([c,g])=>L.polyline(LL(g),{renderer:rnd,interactive:false,color:c,weight:3.2,lineCap:'round',lineJoin:'round'}).addTo(map));
+ base._stn=L.layerGroup(Object.entries(B.stations||{}).map(([n,p])=>L.circleMarker([p[1],p[0]],{renderer:rnd,radius:3,weight:1.6,fillOpacity:1,interactive:false}).bindTooltip(n.replace(/ metro station/i,''),{permanent:true,direction:'right',className:'stn',offset:[4,0]}))).addTo(map);
+ for(const [n,x,y,t] of (B.places||[]))L.marker([y,x],{interactive:false,keyboard:false,icon:L.divIcon({className:'place t'+t,iconSize:[0,0],html:'<span>'+esc(n)+'</span>'})}).addTo(map);
+ L.marker([28.612,77.2665],{interactive:false,keyboard:false,icon:L.divIcon({className:'place river',iconSize:[0,0],html:'<span>Yamuna</span>'})}).addTo(map);
+ L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
  styleBase();
  new MutationObserver(styleBase).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',styleBase);
  const pts=[];
  for(const v of D.venues){
   pts.push([v.lat,v.lng]);
-  const m=L.marker([v.lat,v.lng],{icon:L.divIcon({className:'vpin',iconSize:[0,0],html:'<div class="pin"><b>0</b><span class="lbl">'+esc(shortName(v.name))+'</span></div>'}),keyboard:true,title:v.name});
+  const m=L.marker([v.lat,v.lng],{icon:L.divIcon({className:'vpin drop',iconSize:[0,0],html:'<div class="pin" style="--dl:'+(D.venues.indexOf(v)*0.04).toFixed(2)+'s"><b><em>0</em></b><span class="lbl">'+esc(shortName(v.name))+'</span></div>'}),keyboard:true,title:v.name});
   m.on('click',()=>pickVenue(v.id));m.addTo(map);markers[v.id]=m}
  map.fitBounds(pts,{padding:[30,30]});
- const lg=L.control({position:'bottomright'});lg.onAdd=()=>{const d=L.DomUtil.create('div','legend');d.innerHTML='<div><i style="background:'+PAL.light.metro+'"></i>Metro</div><div>Pin number = events matching filters</div>';return d};lg.addTo(map);
- const zoomCls=()=>{const z=map.getZoom(),c=map.getContainer();c.classList.toggle('zl',z>=11.5);c.classList.toggle('zs',z>=15);spread();requestAnimationFrame(declutter)};
+ const lg=L.control({position:'bottomright'});lg.onAdd=()=>{const d=L.DomUtil.create('div','legend');d.innerHTML='<div><span class="ring"></span>Ring: <b style="color:var(--ind)">performances</b> · <b style="color:var(--red)">exhibitions</b> · <b style="color:var(--teal)">intl</b></div><div>Number = events matching your filters</div><div class="sw">'+['#FFDF00','#4169E1','#553592','#CC338B','#FC8EAC','#FF4040','#008000','#FF8C00'].map(c=>'<i style="background:'+c+'"></i>').join('')+'</div><div>Metro lines · <span style="color:#c45a3f">■</span> monument grounds</div><div><b style="background:#1f6f5c;color:#fff;border-radius:3px;padding:0 3px;font-size:10px">B</b> bus stops, shown for the venue you pick</div>';return d};lg.addTo(map);
+ const zoomCls=()=>{const z=map.getZoom(),c=map.getContainer();c.classList.toggle('zl',z>=11.5);c.classList.toggle('zs',z>=15);c.classList.toggle('zm',z>=13.5);spread();requestAnimationFrame(declutter)};
  map.on('zoomend',zoomCls);zoomCls();renderList();
 }
 // nudge pins that overlap at the current zoom into a small ring
@@ -324,7 +385,8 @@ function spread(){
    el.style.setProperty('--dx',(r*Math.cos(a)).toFixed(1)+'px');el.style.setProperty('--dy',(r*Math.sin(a)).toFixed(1)+'px')})}
 }
 
-Promise.all([fetch('events.json').then(r=>r.json()),fetch('base.json').then(r=>r.json()).catch(()=>({}))]).then(([ev,B])=>{
+Promise.all([fetch('events.json').then(r=>r.json()),fetch('base.json').then(r=>r.json()).catch(()=>({})),fetch('buses.json').then(r=>r.json()).catch(()=>null)]).then(([ev,B,BU])=>{
+ BUS=BU;
  D=ev;D.venues.forEach(v=>V[v.id]=v);
  D.events.forEach(e=>e._s=[e.name,e.org,V[e.venue].name,e.artists.join(' '),e.curators.join(' ')].join(' ').toLowerCase());
  if(window.L)initMap(B);else{$('#mload').textContent='Map library failed to load; the list still works.';renderList()}

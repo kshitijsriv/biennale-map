@@ -4,7 +4,8 @@ Unofficial map of events listed on https://indiabiennale.culture.gov.in/ (scrape
 
 - `index.html`: Leaflet map + filterable programme list (loads `events.json` and `base.json`)
 - `events.json`: 170 events, 14 venues; each event's `occ` is `[from, to, startTime, endTime, place]`
-- `base.json`: simplified OpenStreetMap basemap (roads, Yamuna, parks, metro) for central Delhi
+- `base.json`: simplified OpenStreetMap basemap (roads, Yamuna, parks, metro lines in line colours, monument grounds, neighbourhood names)
+- `buses.json`: bus stops within ~500 m of each venue and the routes serving them (OSM route relations)
 
 ## Re-scrape
 
@@ -17,3 +18,8 @@ Unofficial map of events listed on https://indiabiennale.culture.gov.in/ (scrape
 
 The homepage embeds all events in its Next.js RSC payload; `/experiences` marks which are performances.
 Basemap: `curl --data-urlencode data@scraper/q.overpass https://overpass-api.de/api/interpreter -o dl/osm.json && python3 scraper/base.py dl/osm.json base.json`
+
+Extra basemap layers: `scraper/metro_lines.overpass` (→ q2c.json) and `scraper/heritage_places.overpass` (→ q3.json), then
+`python3 scraper/base.py dl/osm.json base.json dl/q2c.json dl/q3.json`.
+Buses: run `scraper/bus_stops_routes.overpass` (→ q4.json), fetch the member ways' geometry with `way(id:…);out geom;` (→ q5.json), then
+`python3 scraper/buses.py events.json dl/q4.json dl/q5.json buses.json`.
