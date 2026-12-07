@@ -9,7 +9,7 @@ if len(sys.argv)>3:
             if m['type']=='way' and c: MCOL.setdefault(m['ref'],c)
 H=json.load(open(sys.argv[4]))['elements'] if len(sys.argv)>4 else []
 MAJOR={'Old Delhi','Connaught Place','Central Vista','Chanakyapuri','Hauz Khas','Mehrauli','Nizamuddin','Lajpat Nagar','Karol Bagh','Saket','Okhla','Mayur Vihar','Shahdara','Civil Lines','Tughlakabad'}
-MINOR={'Paharganj','Lodhi Estate','Sunder Nagar','Green Park','Vasant Vihar','Greater Kailash','Kalkaji','Defence Colony','Ramakrishna Puram','Safdarjung Enclave','Chandni Chowk','Jor Bagh','Laxmi Nagar','Malviya Nagar','Siri','Raisina Hill','Golf Links','Lodhi Colony','Kashmere Gate','Shahpur Jat','Chittaranjan Park','Sarojini Nagar','Patel Nagar'}
+MINOR={'Govindpuri','Paharganj','Lodhi Estate','Sunder Nagar','Green Park','Vasant Vihar','Greater Kailash','Kalkaji','Defence Colony','Ramakrishna Puram','Safdarjung Enclave','Chandni Chowk','Jor Bagh','Laxmi Nagar','Malviya Nagar','Siri','Raisina Hill','Golf Links','Lodhi Colony','Kashmere Gate','Shahpur Jat','Chittaranjan Park','Sarojini Nagar','Patel Nagar'}
 def dp(pts,eps):
     if len(pts)<3: return pts
     a,b=pts[0],pts[-1]; dmax=0; idx=0

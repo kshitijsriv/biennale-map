@@ -80,13 +80,21 @@ input[type=date].chip{padding:4px 8px;font-size:14px}
 .stop>span{font-size:13px;color:var(--mute)}
 .stop>span b{color:var(--ink);font-weight:600}
 .rts{display:flex;flex-wrap:wrap;gap:4px}
-.rt{display:inline-grid;place-items:center;font-size:12px;font-weight:700;min-height:26px;min-width:38px;padding:2px 7px;border-radius:6px;color:#fff;background:#3d8a5c;cursor:default;font-variant-numeric:tabular-nums}
+.rt{display:inline-grid;place-items:center;font-size:12px;font-weight:700;min-height:26px;min-width:38px;padding:2px 7px;border-radius:6px;color:#fff;background:#0f6a3c;cursor:default;font-variant-numeric:tabular-nums}
 .rt:hover,.rt:focus-visible{background:#0d5b33;outline:2px solid var(--ink);outline-offset:1px}
 .leaflet-tooltip.btip{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 14px #0003;font:13px/1.4 Archivo,sans-serif;padding:8px 10px;width:290px;white-space:normal}
-.btip ul{margin:6px 0 2px;padding:0;list-style:none}.btip li{padding:1px 0}.btip li b{display:inline-block;min-width:44px;color:#2e7d4f}.btip li.hot{font-weight:600}.btip li.hot b{color:#fff;background:#0d5b33;border-radius:4px;padding:0 4px;min-width:0;margin-right:6px}.btip small{color:var(--mute)}
+.btip ul{margin:6px 0 2px;padding:0;list-style:none}.btip li{padding:1px 0}.btip li{padding:3px 0}.btip li b{display:inline-block;min-width:40px;margin-right:4px;text-align:center;color:#fff;background:#0f6a3c;border-radius:4px;padding:0 4px}.btip li.hot{font-weight:600}.btip li.hot b{color:#fff;background:#0d5b33;border-radius:4px;padding:0 4px;min-width:0;margin-right:6px}.btip small{color:var(--mute)}
 .btog{display:flex;align-items:center;gap:6px;margin-top:4px;cursor:pointer}.btog input{margin:0;width:16px;height:16px;accent-color:#2e7d4f}.legend .btog i{margin:0}
-.bstop{background:none;border:0}
-.bstop i{position:absolute;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:4px;background:#1f6f5c;border:2px solid #fff;box-shadow:0 1px 4px #0005;display:grid;place-items:center;color:#fff;font:700 9px/1 Archivo,sans-serif;font-style:normal}
+.bstop,.mstop{background:none;border:0}
+.mstop i{position:absolute;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid #1d1a17;display:grid;place-items:center;color:#1d1a17;font:800 10px/1 Archivo,sans-serif;font-style:normal;box-shadow:0 1px 5px #0006}
+.bstop span,.mstop span{position:absolute;left:12px;top:-8px;white-space:nowrap;font:700 12px/1.2 Archivo,sans-serif;color:var(--ink);text-shadow:0 0 3px var(--land),0 0 3px var(--land),0 0 3px var(--land)}
+.mstop span{left:14px;font-size:12.5px}
+.bstop span{left:auto;right:12px;top:-7px}
+.focus .pin:not(.sel){opacity:.4}.focus .pin:not(.sel) .lbl{display:none}
+.mrow{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--mute)}.mrow i{width:10px;height:10px;border-radius:50%;flex:none}.mrow span{margin-left:4px}.mrow b{color:var(--ink)}
+.hint{font-size:12.5px;color:var(--mute);margin:4px 0 0}
+.legend .mk{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:4px;background:#0f6a3c;color:#fff;font:800 9px/1 Archivo;margin-right:4px;vertical-align:-3px}.legend .mk.m{border-radius:50%;background:#fff;color:#1d1a17;border:2px solid #1d1a17}
+.bstop i{position:absolute;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:4px;background:#0f6a3c;border:2px solid #fff;box-shadow:0 1px 4px #0005;display:grid;place-items:center;color:#fff;font:700 9px/1 Archivo,sans-serif;font-style:normal}
 /* map pins */
 .vpin{background:none;border:0}
 .pin{position:absolute;left:0;top:0;transform:translate(calc(-50% + var(--dx,0px)),calc(-50% + var(--dy,0px)));display:flex;align-items:center;gap:6px;cursor:pointer;transition:transform .2s}
@@ -266,39 +274,58 @@ function declutter(){
   if(hit)p.classList.add('hid');else kept.push(l)}
 }
 
-const BUSC={light:{n:'#3d8a5c',h:'#0d5b33'},dark:{n:'#4a9d70',h:'#9be6bb'}};
-let busGroups=[],busStopL=null,hoverVenue=null,busChip=null,busOn=true,hoverSeg=null;
+// ---- getting there: focus mode for one venue ----
+const BUSC={light:{n:'#0f6a3c',c:'#ffffff'},dark:{n:'#5fd394',c:'#0d1a12'}};
+let busGroups=[],focusL=null,busChip=null,hoverSeg=null,STN=[];
+const hav=(a,b,c,d)=>{const p=Math.PI/180,x=Math.sin((c-a)*p/2)**2+Math.cos(a*p)*Math.cos(c*p)*Math.sin((d-b)*p/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
+const km=m=>m<950?Math.round(m/10)*10+' m':(m/1000).toFixed(1)+' km';
 function busRoutes(vid){const ss=BUS?.venues?.[vid]||[];const o=[];ss.forEach(s=>s.routes.forEach(r=>{if(!o.includes(r))o.push(r)}));return o}
+function alightAt(vid){const m={};(BUS?.venues?.[vid]||[]).forEach(s=>s.routes.forEach(r=>{if(!m[r])m[r]=s}));return m}
 const routeDesc=r=>{const R=BUS?.routes?.[r]||{};return R.frm&&R.to?R.frm+' → '+R.to:''};
+function nearStations(v){return STN.map(s=>({...s,m:hav(v.lat,v.lng,s.lat,s.lng)})).filter(s=>s.m<1800).sort((a,b)=>a.m-b.m).slice(0,2)}
 function busBlock(vid){
- const ss=BUS?.venues?.[vid]||[];if(!ss.length)return'';
- return '<div class="bus"><h5>Buses within 500 m <small>· hover a number to see where it runs</small></h5>'+ss.map(s=>'<div class="stop"><span><b>'+esc(s.name)+'</b> · '+s.m+' m walk</span><div class="rts">'+s.routes.map(r=>'<span class="rt" tabindex="0" data-r="'+esc(r)+'" title="'+esc(routeDesc(r))+'">'+esc(r)+'</span>').join('')+'</div></div>').join('')+'</div>';
+ const v=V[vid],ss=BUS?.venues?.[vid]||[],ms=nearStations(v);if(!ss.length&&!ms.length)return'';
+ return '<div class="bus"><h5>Getting to '+esc(v.name)+'</h5>'+
+  (ms.length?'<div class="stop"><span><b>Metro</b></span>'+ms.map(s=>'<div class="mrow">'+s.cols.map(c=>'<i style="background:'+c+'"></i>').join('')+'<span><b>'+esc(s.name)+'</b> · '+km(s.m)+' away</span></div>').join('')+'</div>':'')+
+  (ss.length?ss.map(s=>'<div class="stop"><span><b>Bus stop: '+esc(s.name)+'</b> · '+km(s.m)+' walk</span><div class="rts">'+s.routes.map(r=>'<span class="rt" tabindex="0" data-r="'+esc(r)+'" title="'+esc(routeDesc(r))+'">'+esc(r)+'</span>').join('')+'</div></div>').join('')+
+   '<p class="hint">The green lines on the map are these buses. Hover one near where you are to see which numbers pass there.</p>':'')+'</div>';
 }
-const curVenue=()=>hoverVenue||busVenue;
 function tipHtml(rs){
- const v=curVenue(),hot=v?new Set(busRoutes(v)):null;
- const list=rs.slice().sort((a,b)=>(hot?(hot.has(b)-hot.has(a)):0));
- const k=hot?list.filter(r=>hot.has(r)).length:0;
- return '<b>'+rs.length+' bus route'+(rs.length>1?'s':'')+' on this road</b>'+(hot?'<br><small>'+k+' stop near '+esc(V[v].name)+'</small>':'')+
-  '<ul>'+list.slice(0,10).map(r=>'<li class="'+(hot&&hot.has(r)?'hot':'')+'"><b>'+esc(r)+'</b> '+esc(routeDesc(r))+'</li>').join('')+'</ul>'+(list.length>10?'<small>+'+(list.length-10)+' more</small>':'');
+ const v=busVenue,al=alightAt(v),list=rs.filter(r=>al[r]);
+ return '<b>'+list.length+' bus'+(list.length>1?'es':'')+' from here to '+esc(V[v].name)+'</b><ul>'+list.slice(0,12).map(r=>'<li><b>'+esc(r)+'</b> get off at '+esc(al[r].name)+'<br><small>'+esc(routeDesc(r))+'</small></li>').join('')+'</ul>'+(list.length>12?'<small>+'+(list.length-12)+' more</small>':'');
 }
 function styleBus(){
- if(!busGroups.length)return;const P=BUSC[isDark()?'dark':'light'],v=curVenue(),hot=v?new Set(busRoutes(v)):null;
- busGroups.forEach(pl=>{const n=pl.r.length;let w=1+Math.min(6,Math.sqrt(n)*1.1),c=P.n,o=busOn?.5:0;
-  if(busOn&&busChip){if(pl.r.includes(busChip)){c=P.h;o=1;w+=2.5}else o=.08}
-  else if(busOn&&hoverSeg){if(pl.r.some(r=>hoverSeg.includes(r))){c=P.h;o=.9;w+=1}else o=.12}
-  else if(busOn&&hot){if(pl.r.some(r=>hot.has(r))){c=P.h;o=.95;w+=1.5}else o=.1}
-  pl.setStyle({color:c,opacity:o,weight:w})});
- if(busStopL){busStopL.remove();busStopL=null}
- if(busOn&&v&&BUS.venues[v]){busStopL=L.layerGroup((BUS.venues[v]).map(s=>L.marker([s.lat,s.lng],{keyboard:false,icon:L.divIcon({className:'bstop',iconSize:[0,0],html:'<i>B</i>'})}).bindTooltip('<b>'+esc(s.name)+'</b> · '+s.m+' m<br>'+esc(s.routes.join(', ')),{direction:'top',offset:[0,-8],className:'btip'}))).addTo(map)}
+ if(!map)return;const P=BUSC[isDark()?'dark':'light'],v=busVenue,hot=v?new Set(busRoutes(v)):null;
+ if(focusL){focusL.remove();focusL=null}
+ map.getContainer().classList.toggle('focus',!!v);
+ styleMetro();
+ if(!v)return;
+ focusL=L.layerGroup();
+ const sel=busChip?[busChip]:hoverSeg?hoverSeg.filter(r=>hot.has(r)):null;
+ busGroups.forEach(pl=>{const mine=pl.r.filter(r=>hot.has(r));if(!mine.length)return;
+  const on=!sel||mine.some(r=>sel.includes(r));const w=2+Math.min(5,Math.sqrt(mine.length)*1.3)+(sel&&on?1.5:0);
+  pl.casing.setStyle({weight:w+3,opacity:on?.9:.25,color:P.c});pl.setStyle({weight:w,opacity:on?1:.22,color:P.n});
+  focusL.addLayer(pl.casing);focusL.addLayer(pl)});
+ (BUS.venues[v]||[]).forEach(s=>focusL.addLayer(L.marker([s.lat,s.lng],{keyboard:false,zIndexOffset:3000,icon:L.divIcon({className:'bstop',iconSize:[0,0],html:'<i>B</i><span>'+esc(s.name)+'</span>'})}).bindTooltip('<b>'+esc(s.name)+'</b> · '+km(s.m)+' walk<br>Buses: '+esc(s.routes.join(', ')),{direction:'top',offset:[0,-10],className:'btip'})));
+ nearStations(V[v]).forEach(s=>focusL.addLayer(L.marker([s.lat,s.lng],{keyboard:false,interactive:false,zIndexOffset:3000,icon:L.divIcon({className:'mstop',iconSize:[0,0],html:'<i>M</i><span>'+esc(s.name)+' · '+km(s.m)+'</span>'})})));
+ focusL.addTo(map);
+}
+function styleMetro(){
+ const v=busVenue,lines=v?new Set(nearStations(V[v]).flatMap(s=>s.lines)):null;
+ metroL.forEach((l,i)=>l.setStyle(lines?{opacity:lines.has(i)?1:.15,weight:lines.has(i)?4.5:2.4}:{opacity:isDark()?.55:.6,weight:2.4}));
 }
 function initBuses(){
- if(!BUS?.groups)return;const r=L.canvas({padding:.4,tolerance:7});
- busGroups=BUS.groups.map(g=>{const pl=L.polyline(g.l.map(l=>l.map(p=>[p[1],p[0]])),{renderer:r,lineCap:'round',lineJoin:'round',bubblingMouseEvents:false});
-  pl.r=g.r;pl.on('mouseover',()=>{if(busOn){hoverSeg=g.r;styleBus()}});pl.on('mouseout',()=>{hoverSeg=null;styleBus()});pl.on('click',e=>{if(busOn)pl.openTooltip(e.latlng)});pl.bindTooltip(()=>busOn?tipHtml(g.r):'',{sticky:true,className:'btip',direction:'auto',offset:[14,0]});return pl.addTo(map)});
- styleBus();
+ if(!BUS?.groups)return;const r=L.canvas({padding:.4,tolerance:8});
+ busGroups=BUS.groups.map(g=>{const ll=g.l.map(l=>l.map(p=>[p[1],p[0]]));
+  const pl=L.polyline(ll,{renderer:r,lineCap:'round',lineJoin:'round',bubblingMouseEvents:false});
+  pl.casing=L.polyline(ll,{renderer:r,lineCap:'round',lineJoin:'round',interactive:false});
+  pl.r=g.r;pl.on('mouseover',()=>{hoverSeg=g.r;styleBus()});pl.on('mouseout',()=>{hoverSeg=null;styleBus()});pl.on('click',e=>pl.openTooltip(e.latlng));
+  pl.bindTooltip(()=>busVenue?tipHtml(g.r):'',{sticky:true,className:'btip',direction:'auto',offset:[14,0]});return pl});
 }
-function drawBuses(vid){busVenue=vid;styleBus()}
+function drawBuses(vid){busVenue=vid;busChip=null;hoverSeg=null;styleBus();legend()}
+function legend(){const d=document.getElementById('legend');if(!d)return;const v=busVenue;
+ d.innerHTML=v?'<div><b>Getting to '+esc(V[v].name)+'</b></div><div><i style="background:'+BUSC.light.n+';height:5px"></i>Buses that stop nearby · hover for numbers</div><div><span class="mk">B</span>Bus stop · <span class="mk m">M</span>Metro station</div><div><span style="color:var(--mute)">Click the venue again to clear</span></div>'
+ :'<div><span class="ring"></span><b style="color:var(--ind)">performances</b> · <b style="color:var(--red)">exhibitions</b> · <b style="color:var(--teal)">intl</b></div><div>Number = events matching your filters</div><div><b>Click a venue</b> to see the metro and buses that get you there</div>'}
 document.addEventListener('mouseover',e=>{const c=e.target.closest?.('.rt');if(c&&busChip!==c.dataset.r){busChip=c.dataset.r;styleBus()}});
 document.addEventListener('mouseout',e=>{if(e.target.closest?.('.rt')&&busChip){busChip=null;styleBus()}});
 document.addEventListener('focusin',e=>{const c=e.target.closest?.('.rt');if(c){busChip=c.dataset.r;styleBus()}});
@@ -330,7 +357,7 @@ function showDetail(id){
 }
 function closeDetail(){const d=$('#detail');if(!d.classList.contains('open'))return;d.classList.remove('open');d.setAttribute('aria-hidden','true');if(busVenue!==st.venue)drawBuses(st.venue);}
 function pickVenue(id){st.venue=st.venue===id?null:id;closeDetail();drawBuses(st.venue);renderList();$('#list').scrollTop=0;
- if(st.venue&&map)map.flyTo([V[id].lat,V[id].lng],Math.max(map.getZoom(),14),{duration:.5})}
+ if(st.venue&&map)map.flyTo([V[id].lat,V[id].lng],13.5,{duration:.5})}
 
 // events
 $('#q').addEventListener('input',e=>{st.q=e.target.value.trim().toLowerCase();renderList()});
@@ -357,7 +384,7 @@ const base={};let metroL=[];
 function styleBase(){const P=PAL[isDark()?'dark':'light'];
  for(const k in base){const s=SPEC[k];if(!s)continue;const c=P[s.c||k];
   base[k].setStyle(s.fill?{stroke:!!s.e,color:P[s.e],weight:1,fill:true,fillColor:c,fillOpacity:1,fillRule:'nonzero'}:{color:c,weight:s.w,opacity:1,dashArray:s.dash||null})}
- metroL.forEach(l=>l.setStyle({opacity:isDark()?.8:.95}));styleBus();
+ styleBus();
  if(base._stn)base._stn.eachLayer(l=>l.setStyle({color:P.stn,fillColor:P.stnF}))}
 const shortName=n=>n.length<=26?n:n.split(/\s+/).filter(w=>/^[A-Z]/.test(w)).map(w=>w[0]).join('');
 function initMap(B){
@@ -373,7 +400,11 @@ function initMap(B){
   base[k]=SPEC[k].fill?L.polygon(ll,{renderer:rnd,interactive:false}):L.polyline(ll,{renderer:rnd,interactive:false,lineCap:'round',lineJoin:'round'});
   base[k].addTo(map)}
  initBuses();
- metroL=(B.metro||[]).map(([c,g])=>L.polyline(LL(g),{renderer:rnd,interactive:false,color:c,weight:3.2,lineCap:'round',lineJoin:'round'}).addTo(map));
+ metroL=(B.metro||[]).map(([c,g])=>L.polyline(LL(g),{renderer:rnd,interactive:false,color:c,weight:2.4,lineCap:'round',lineJoin:'round'}).addTo(map));
+ // which metro lines serve each station (station within ~120 m of a line segment)
+ const segD=(p,a,b)=>{const kx=Math.cos(p[1]*Math.PI/180),ax=(a[0]-p[0])*kx,ay=a[1]-p[1],bx=(b[0]-p[0])*kx,by=b[1]-p[1],dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/((dx*dx+dy*dy)||1e-12)));return Math.hypot(ax+t*dx,ay+t*dy)*111320};
+ STN=Object.entries(B.stations||{}).map(([n,p])=>{const lines=[];(B.metro||[]).forEach(([c,g],i)=>{if(g.some(l=>l.some((q,k)=>k&&segD(p,l[k-1],q)<120)))lines.push(i)});
+  return{name:n.replace(/ metro station/i,''),lat:p[1],lng:p[0],lines,cols:lines.map(i=>B.metro[i][0])}}).filter(s=>s.lines.length);
  base._stn=L.layerGroup(Object.entries(B.stations||{}).map(([n,p])=>L.circleMarker([p[1],p[0]],{renderer:rnd,radius:3,weight:1.6,fillOpacity:1,interactive:false}).bindTooltip(n.replace(/ metro station/i,''),{permanent:true,direction:'right',className:'stn',offset:[4,0]}))).addTo(map);
  for(const [n,x,y,t] of (B.places||[]))L.marker([y,x],{interactive:false,keyboard:false,icon:L.divIcon({className:'place t'+t,iconSize:[0,0],html:'<span>'+esc(n)+'</span>'})}).addTo(map);
  L.marker([28.612,77.2665],{interactive:false,keyboard:false,icon:L.divIcon({className:'place river',iconSize:[0,0],html:'<span>Yamuna</span>'})}).addTo(map);
@@ -385,9 +416,9 @@ function initMap(B){
  for(const v of D.venues){
   pts.push([v.lat,v.lng]);
   const m=L.marker([v.lat,v.lng],{icon:L.divIcon({className:'vpin drop',iconSize:[0,0],html:'<div class="pin" style="--dl:'+(D.venues.indexOf(v)*0.04).toFixed(2)+'s"><b><em>0</em></b><span class="lbl">'+esc(shortName(v.name))+'</span></div>'}),keyboard:true,title:v.name});
-  m.on('click',()=>pickVenue(v.id));m.on('mouseover',()=>{hoverVenue=v.id;styleBus()});m.on('mouseout',()=>{hoverVenue=null;styleBus()});m.addTo(map);markers[v.id]=m}
- map.fitBounds(pts,{padding:[30,30]});
- const lg=L.control({position:'bottomright'});lg.onAdd=()=>{const d=L.DomUtil.create('div','legend');d.innerHTML='<div><span class="ring"></span>Ring: <b style="color:var(--ind)">performances</b> · <b style="color:var(--red)">exhibitions</b> · <b style="color:var(--teal)">intl</b></div><div>Number = events matching your filters</div><div class="sw">'+['#FFDF00','#4169E1','#553592','#CC338B','#FC8EAC','#FF4040','#008000','#FF8C00'].map(c=>'<i style="background:'+c+'"></i>').join('')+'</div><div>Metro lines · <span style="color:#c45a3f">■</span> monument grounds</div><label class="btog"><input type="checkbox" id="busOn" checked> <i style="background:#3d8a5c;height:5px"></i>Bus routes · hover a road or venue</label>';return d};lg.addTo(map);L.DomEvent.disableClickPropagation(lg.getContainer());$('#busOn').addEventListener('change',e=>{busOn=e.target.checked;styleBus()});
+  m.on('click',()=>pickVenue(v.id));m.addTo(map);markers[v.id]=m}
+ map.fitBounds(pts,{padding:[30,30]});window.bmap=map;
+ const lg=L.control({position:'bottomright'});lg.onAdd=()=>{const d=L.DomUtil.create('div','legend');d.id='legend';return d};lg.addTo(map);legend();
  const zoomCls=()=>{const z=map.getZoom(),c=map.getContainer();c.classList.toggle('zl',z>=11.5);c.classList.toggle('zs',z>=15);c.classList.toggle('zm',z>=13.5);spread();requestAnimationFrame(declutter)};
  map.on('zoomend',zoomCls);zoomCls();renderList();
 }
