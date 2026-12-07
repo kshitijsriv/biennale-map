@@ -9,7 +9,7 @@ usage: python3 buses_gtfs.py events.json <gtfs_dir> out.json
 import csv, json, math, re, sys
 from collections import Counter, defaultdict
 
-WALK = 550
+WALK = 1000  # metres; big venues (gardens, forts) have pins at their centre
 ev_path, G, out_path = sys.argv[1:4]
 D = json.load(open(ev_path))
 
@@ -110,7 +110,11 @@ for v in D['venues']:
             e['routes'] |= refs
             if m < e['m']:
                 e.update(lat=round(float(s['stop_lat']), 5), lng=round(float(s['stop_lon']), 5), m=m)
-    st = sorted(lst.values(), key=lambda e: e['m'])[:6]
+    # nearest first; a further stop is kept only if it adds routes the nearer ones lack
+    st, have = [], set()
+    for e in sorted(lst.values(), key=lambda e: e['m']):
+        if (e['m'] <= 550 or e['routes'] - have) and len(st) < 8:
+            st.append(e); have |= e['routes']
     for e in st:
         e['routes'] = sorted(e['routes'], key=lambda x: (len(x), x))
     venues[v['id']] = st

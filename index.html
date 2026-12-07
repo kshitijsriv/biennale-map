@@ -285,7 +285,7 @@ const routeDesc=r=>(BUS?.routes?.[r]?.desc||[])[0]||'';
 const perDay=r=>{const t=BUS?.routes?.[r]?.trips||0;return t?Math.max(1,Math.round(t/2))+' trips a day each way':''};
 function nearStations(v){return STN.map(s=>({...s,m:hav(v.lat,v.lng,s.lat,s.lng)})).filter(s=>s.m<1800).sort((a,b)=>a.m-b.m).slice(0,2)}
 function busBlock(vid){
- const v=V[vid],ss=(BUS?.venues?.[vid]||[]).slice(0,4),ms=nearStations(v);if(!ss.length&&!ms.length)return'';
+ const v=V[vid],ss=(BUS?.venues?.[vid]||[]),ms=nearStations(v);if(!ss.length&&!ms.length)return'';
  return '<div class="bus"><h5>Getting to '+esc(v.name)+'</h5>'+
   (ms.length?'<div class="stop"><span><b>Metro</b></span>'+ms.map(s=>'<div class="mrow">'+s.cols.map(c=>'<i style="background:'+c+'"></i>').join('')+'<span><b>'+esc(s.name)+'</b> · '+km(s.m)+' away</span></div>').join('')+'</div>':'')+
   (ss.length?ss.map(s=>'<div class="stop"><span><b>Bus stop: '+esc(s.name)+'</b> · '+km(s.m)+' walk</span><div class="rts">'+s.routes.filter(r=>BUS.routes[r]).map(r=>'<span class="rt" tabindex="0" data-r="'+esc(r)+'" title="'+esc(routeDesc(r))+'">'+esc(r)+'</span>').join('')+'</div></div>').join('')+
@@ -293,7 +293,7 @@ function busBlock(vid){
 }
 function tipHtml(rs){
  const v=busVenue,al=alightAt(v);
- return '<b>'+rs.length+' bus'+(rs.length>1?'es':'')+' from here to '+esc(V[v].name)+'</b><ul>'+rs.slice(0,12).map(r=>'<li><b>'+esc(r)+'</b> get off at '+esc(al[r].name)+'<br><small>'+esc([routeDesc(r),perDay(r)].filter(Boolean).join(' · '))+'</small></li>').join('')+'</ul>'+(rs.length>12?'<small>+'+(rs.length-12)+' more</small>':'');
+ return '<b>'+rs.length+' bus'+(rs.length>1?'es':'')+' from here to '+esc(V[v].name)+'</b><ul>'+rs.slice(0,12).map(r=>'<li><b>'+esc(r)+'</b> get off at '+esc(al[r].name)+' · '+km(al[r].m)+' walk<br><small>'+esc([routeDesc(r),perDay(r)].filter(Boolean).join(' · '))+'</small></li>').join('')+'</ul>'+(rs.length>12?'<small>+'+(rs.length-12)+' more</small>':'');
 }
 function styleBus(){
  if(!map)return;const P=BUSC[isDark()?'dark':'light'],v=busVenue;
@@ -306,7 +306,7 @@ function styleBus(){
  const draw=r=>{const on=!sel||sel.includes(r),w=sel&&on?5:3.4,l=routeL[r];
   l.casing.setStyle({weight:w+3,opacity:on?.9:.2,color:P.c});l.setStyle({weight:w,opacity:on?1:.18,color:P.n});focusL.addLayer(l.casing);focusL.addLayer(l)};
  rs.filter(r=>!sel||!sel.includes(r)).forEach(draw);(sel||[]).filter(r=>rs.includes(r)).forEach(draw);
- (BUS.venues[v]||[]).slice(0,4).forEach((s,i)=>focusL.addLayer(L.marker([s.lat,s.lng],{keyboard:false,zIndexOffset:3000,icon:L.divIcon({className:'bstop',iconSize:[0,0],html:'<i>B</i>'+(i<2?'<span>'+esc(s.name)+'</span>':'')})}).bindTooltip('<b>'+esc(s.name)+'</b> · '+km(s.m)+' walk<br>'+s.routes.length+' routes: '+esc(s.routes.slice(0,14).join(', '))+(s.routes.length>14?'…':''),{direction:'top',offset:[0,-10],className:'btip'})));
+ (BUS.venues[v]||[]).forEach((s,i)=>focusL.addLayer(L.marker([s.lat,s.lng],{keyboard:false,zIndexOffset:3000,icon:L.divIcon({className:'bstop',iconSize:[0,0],html:'<i>B</i>'+(i<2?'<span>'+esc(s.name)+'</span>':'')})}).bindTooltip('<b>'+esc(s.name)+'</b> · '+km(s.m)+' walk<br>'+s.routes.length+' routes: '+esc(s.routes.slice(0,14).join(', '))+(s.routes.length>14?'…':''),{direction:'top',offset:[0,-10],className:'btip'})));
  nearStations(V[v]).forEach(s=>focusL.addLayer(L.marker([s.lat,s.lng],{keyboard:false,interactive:false,zIndexOffset:3000,icon:L.divIcon({className:'mstop',iconSize:[0,0],html:'<i>M</i><span>'+esc(s.name)+' · '+km(s.m)+'</span>'})})));
  focusL.addTo(map);
 }
