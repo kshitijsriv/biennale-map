@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biennale Events Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* VOICE: a helpful festival guide; calm, exact, quick to scan.
+   IDEA: a printed festival map of Delhi with venue pins and a programme listing beside it.
+   PICTURE: the city itself, drawn from OpenStreetMap: the Yamuna, parks, metro, roads, and red sandstone pins sized by how much is on.
+   COLOUR and TYPE: Red Fort sandstone red leads, stone-grey land, indigo for performances, teal for international. Archivo, condensed for headings.
+   LAYOUT: the map fills the screen; a programme panel sits on the left (stacked under the map on phones); event details slide over the list. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#111418);--ink:light-dark(#1d1a17,#ecebe8);--mute:light-dark(#5a534b,#a7a39d);--line:light-dark(#e6e1da,#262a30);
+--chip:light-dark(#f3efe9,#1b1f25);--red:light-dark(#a93b25,#e0694f);--redd:light-dark(#8a2c19,#3a1610);--ind:light-dark(#3949ab,#8c9eff);--teal:light-dark(#0f7d72,#4fc2b5);--land:light-dark(#ece8e1,#171a1f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Archivo,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+header{background:var(--redd);color:#fff;padding:12px max(2vw,16px);display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+header h1{font-size:22px;line-height:1.1;margin:0;font-stretch:80%;font-weight:750}
+header p{margin:0;font-size:13px;opacity:.85}
+header a{color:#fff}
+.app{flex:1;display:grid;grid-template-columns:minmax(330px,420px) minmax(0,1fr);min-height:0}
+aside{position:relative;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--bg)}
+#map{background:var(--land);min-height:0;font:inherit}
+.filters{padding:12px 16px 8px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.search{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--chip);color:var(--ink)}
+.search:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.row{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding:2px 16px}
+.row::-webkit-scrollbar{display:none}
+.row>*{flex:none}
+.row>span{font-size:12px;color:var(--mute);width:38px}
+.chip{font:inherit;font-size:13px;min-height:34px;padding:5px 11px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+input[type=date].chip{padding:4px 8px;font-size:14px}
+.status{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 16px;font-size:13px;color:var(--mute);border-bottom:1px solid var(--line)}
+.status b{color:var(--ink)}
+.vsel{display:inline-flex;align-items:center;gap:4px;background:var(--red);color:#fff;border:0;border-radius:99px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}
+.list{overflow:auto;flex:1;overscroll-behavior:contain}
+.gh{position:sticky;top:0;z-index:1;background:var(--chip);padding:7px 16px;font-size:13px;font-weight:700;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+.gh small{font-weight:500;color:var(--mute);font-size:12px}
+.ev{display:grid;grid-template-columns:10px minmax(0,1fr);gap:10px;padding:11px 16px;border-bottom:1px solid var(--line);cursor:pointer;background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left;font:inherit;color:inherit}
+.ev:hover{background:var(--chip)}
+.dot{width:10px;height:10px;border-radius:50%;margin-top:6px}
+.c-Exhibition{background:var(--red)}.c-Performance{background:var(--ind)}.c-International{background:var(--teal)}
+.ev h3{margin:0;font-size:15px;line-height:1.3;font-weight:650}
+.ev .m{font-size:13.5px;color:var(--mute);margin-top:2px;line-height:1.4}
+.ev .w{font-size:13.5px;margin-top:3px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{padding:32px 20px;color:var(--mute);text-align:center}
+.detail{position:absolute;inset:0;background:var(--bg);overflow:auto;transform:translateX(-102%);transition:transform .22s ease;z-index:5;overscroll-behavior:contain}
+.detail.open{transform:none}
+.dtop{position:sticky;top:0;background:var(--bg);padding:10px 12px;border-bottom:1px solid var(--line);display:flex;gap:8px;z-index:1}
+.back{font:inherit;font-size:14px;min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink);cursor:pointer}
+.dbody{padding:16px 18px 40px}
+.tag{display:inline-block;font-size:12px;color:#fff;border-radius:99px;padding:2px 9px;font-weight:600}
+.dbody h2{font-size:26px;line-height:1.1;margin:10px 0 4px;font-stretch:82%;font-weight:750;text-wrap:balance}
+.dbody .org{color:var(--mute);margin:0 0 14px}
+.dbody h4{font-size:12px;color:var(--mute);margin:18px 0 6px;font-weight:600}
+.when{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.when li{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;background:var(--chip);border-radius:8px;font-size:14px}
+.when li.past{opacity:.5}
+.when .t{white-space:nowrap;font-weight:600}
+.about{white-space:pre-line;font-size:15px;line-height:1.6;max-width:68ch}
+.about.clip{max-height:12em;overflow:hidden;-webkit-mask:linear-gradient(#000 60%,transparent)}
+.more{font:inherit;color:var(--red);background:none;border:0;padding:6px 0;cursor:pointer;font-weight:600}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;min-height:42px;padding:8px 14px;border-radius:10px;background:var(--red);color:#fff;text-decoration:none;font-weight:600;font-size:14px}
+.btn.alt{background:var(--chip);color:var(--ink);border:1px solid var(--line)}
+.note{font-size:12px;color:var(--mute);margin-top:22px}
+/* map pins */
+.vpin{background:none;border:0}
+.pin{position:absolute;left:0;top:0;transform:translate(calc(-50% + var(--dx,0px)),calc(-50% + var(--dy,0px)));display:flex;align-items:center;gap:6px;cursor:pointer;transition:transform .2s}
+.pin b{display:grid;place-items:center;width:var(--s);height:var(--s);border-radius:50%;background:var(--red);color:#fff;font-size:13px;font-weight:700;border:2px solid var(--bg);box-shadow:0 2px 6px #0004}
+.pin .lbl{position:absolute;left:calc(var(--s) + 4px);white-space:nowrap;font-size:12px;font-weight:650;color:var(--ink);text-shadow:0 0 3px var(--land),0 0 3px var(--land),0 0 3px var(--land);display:none}
+.zl .pin .lbl{display:block}.zl .pin.hid .lbl{display:none}.pin:hover .lbl,.pin.sel .lbl,.zl .pin.sel.hid .lbl{display:block}
+.pin:hover,.pin.sel{z-index:2}
+.pin.zero b{background:var(--mute);opacity:.55}
+.pin.zero .lbl{opacity:.6}
+.pin.sel b{background:var(--ink);color:var(--bg);box-shadow:0 0 0 4px color-mix(in srgb,var(--red) 50%,transparent)}
+.leaflet-container{background:var(--land)}
+.leaflet-tooltip.stn{background:none;border:0;box-shadow:none;padding:0;font-size:11px;color:var(--mute);text-shadow:0 0 2px var(--land),0 0 2px var(--land);display:none}
+.leaflet-tooltip.stn::before{display:none}
+.zs .leaflet-tooltip.stn{display:block}
+.leaflet-control-attribution{background:color-mix(in srgb,var(--bg) 80%,transparent)!important;color:var(--mute)!important}
+.leaflet-control-attribution a{color:var(--mute)!important}
+.leaflet-bar a{background:var(--bg);color:var(--ink);border-color:var(--line)}
+.legend{background:var(--bg);color:var(--ink);padding:8px 10px;border-radius:8px;font-size:12px;box-shadow:0 1px 4px #0003;line-height:1.7}
+.legend i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:3px}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px}
+@media(max-width:760px){
+ body{overflow:auto;display:block}
+ header h1{font-size:19px}
+ .app{display:flex;flex-direction:column}
+ #map{height:48vh;order:-1;flex:none}
+ aside{border-right:0;min-height:60vh}
+ .list{overflow:visible}
+ .detail{position:fixed;top:0;z-index:1000}
+ .legend{display:none}
+ header p{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.detail,.pin{transition:none}}
+</style>
+</head>
+<body>
+<header>
+ <h1>India Biennale ’26: what’s on, where</h1>
+ <p>An unofficial map of the events on the <a href="https://indiabiennale.culture.gov.in/">Biennale website</a>, scraped 7 Dec 2026. Check the official site before you go.</p>
+</header>
+<div class="app">
+ <aside>
+  <div class="filters">
+   <input class="search" id="q" type="search" placeholder="Search events, artists, organisers, venues" aria-label="Search events">
+   <div class="row" id="fDate"><span>When</span>
+    <button class="chip" data-d="up" aria-pressed="true">Upcoming</button>
+    <button class="chip" data-d="today" aria-pressed="false">Today</button>
+    <button class="chip" data-d="wknd" aria-pressed="false">This weekend</button>
+    <button class="chip" data-d="week" aria-pressed="false">Next 7 days</button>
+    <input class="chip" type="date" id="pick" aria-label="Pick a date" min="2026-11-01" max="2027-04-30">
+    <button class="chip" data-d="all" aria-pressed="false">All dates</button>
+   </div>
+   <div class="row" id="fCat"><span>What</span>
+    <button class="chip" data-c="Exhibition" aria-pressed="true"><i class="c-Exhibition"></i>Exhibitions</button>
+    <button class="chip" data-c="Performance" aria-pressed="true"><i class="c-Performance"></i>Performances</button>
+    <button class="chip" data-c="International" aria-pressed="true"><i class="c-International"></i>International</button>
+   </div>
+   <div class="row" id="fTime"><span>Time</span>
+    <button class="chip" data-t="any" aria-pressed="true">Any time</button>
+    <button class="chip" data-t="am" aria-pressed="false">Morning</button>
+    <button class="chip" data-t="pm" aria-pressed="false">Afternoon</button>
+    <button class="chip" data-t="eve" aria-pressed="false">Evening</button>
+   </div>
+  </div>
+  <div class="status"><span id="count">Loading events…</span><span id="vchip"></span></div>
+  <div class="list" id="list"></div>
+  <div class="detail" id="detail" aria-hidden="true"></div>
+ </aside>
+ <div id="map"><div class="loading" id="mload">Loading map…</div></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
+const TODAY=iso(new Date());
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const fmtD=(s,wd,yr)=>{const d=parse(s);return (wd?WD[d.getDay()]+' ':'')+d.getDate()+' '+MON[d.getMonth()]+(yr?' '+d.getFullYear():'')};
+const fmtT=t=>{let[h,m]=t.split(':').map(Number);const ap=h>=12?'PM':'AM';h=h%12||12;return h+(m?':'+pad(m):'')+' '+ap};
+const tr=o=>fmtT(o[2])+'–'+fmtT(o[3]);
+const BOOK='https://indiabiennale.culture.gov.in/booking-ticket/book?venueId=';
+const CATN={Exhibition:'Exhibition',Performance:'Performance / workshop',International:'International'};
+
+const st={q:'',d:'up',pick:'',cats:new Set(['Exhibition','Performance','International']),t:'any',venue:null};
+let D=null,V={},markers={},map=null;
+
+function range(){
+ const d=st.d;
+ if(d==='up')return[TODAY,'9999-12-31'];
+ if(d==='all')return['0000-01-01','9999-12-31'];
+ if(d==='today')return[TODAY,TODAY];
+ if(d==='week')return[TODAY,addDays(TODAY,6)];
+ if(d==='pick')return[st.pick,st.pick];
+ const wd=parse(TODAY).getDay();const sat=wd===0?addDays(TODAY,-1):addDays(TODAY,6-wd);
+ return[sat<TODAY?TODAY:sat,wd===0?TODAY:addDays(sat,1)];
+}
+const WIN={am:['00:00','12:00'],pm:['12:00','17:00'],eve:['17:00','24:00']};
+function occsIn(e,[a,b]){
+ return e.occ.filter(o=>o[1]>=a&&o[0]<=b&&(st.t==='any'||(o[2]<WIN[st.t][1]&&o[3]>WIN[st.t][0])));
+}
+function matches(e){
+ if(!st.cats.has(e.cat))return false;
+ if(st.q&&!e._s.includes(st.q))return false;
+ if(st.d==='all'&&st.t==='any')return true;
+ return occsIn(e,range()).length>0;
+}
+function nextLabel(e){
+ const r=range(),os=occsIn(e,r);
+ if(!os.length)return e.occ.length?'':'Dates to be announced';
+ const a=r[0]==='0000-01-01'?'':r[0];
+ const o=os.slice().sort((x,y)=>((x[0]<a?a:x[0])+x[2]).localeCompare((y[0]<a?a:y[0])+y[2]))[0];
+ let s;
+ if(o[0]===o[1])s=fmtD(o[0],1)+' · '+tr(o);
+ else if(a&&o[0]<=a)s='Daily till '+fmtD(o[1])+' · '+tr(o);
+ else s=fmtD(o[0])+' – '+fmtD(o[1])+' · '+tr(o);
+ const more=os.length-1;return s+(more>0?' · +'+more+' more':'');
+}
+function sortKey(e){
+ const r=range(),os=occsIn(e,r);const a=r[0]==='0000-01-01'?'':r[0];
+ if(!os.length)return'z';
+ const single=os.some(o=>o[0]===o[1]);
+ const first=os.map(o=>(o[0]<a?a:o[0])+o[2]).sort()[0];
+ return (single?'0':'1')+first+e.name;
+}
+
+function renderList(){
+ const all=D.events.filter(matches);
+ const shown=st.venue?all.filter(e=>e.venue===st.venue):all;
+ shown.sort((x,y)=>sortKey(x).localeCompare(sortKey(y)));
+ const nv=new Set(all.map(e=>e.venue)).size;
+ $('#count').innerHTML=st.venue?'<b>'+shown.length+'</b> of '+all.length+' events here':'<b>'+all.length+'</b> events at <b>'+nv+'</b> venues';
+ $('#vchip').innerHTML=st.venue?'<button class="vsel" id="clrv" aria-label="Show all venues">'+esc(V[st.venue].name)+' ✕</button>':'';
+ const r=range(),a=r[0]==='0000-01-01'?'':r[0],groups={},ongoing=[],tba=[];
+ for(const e of shown){const os=occsIn(e,r);
+  if(!os.length){tba.push(e);continue}
+  const dated=os.filter(o=>o[0]===o[1]||(parse(o[1])-parse(o[0]))<7*864e5);
+  if(dated.length){const k=dated.map(o=>(o[0]<a?a:o[0])).sort()[0];(groups[k]=groups[k]||[]).push(e)}else ongoing.push(e)}
+ const item=e=>'<button class="ev" data-id="'+esc(e.id)+'"><span class="dot c-'+esc(e.cat)+'"></span><span><h3>'+esc(e.name)+'</h3><div class="m">'+esc(V[e.venue].name)+(e.org?' · '+esc(e.org):'')+'</div><div class="w">'+esc(nextLabel(e))+'</div></span></button>';
+ const head=(t,n)=>'<div class="gh"><span>'+esc(t)+'</span><small>'+n+'</small></div>';
+ const dayName=k=>k===TODAY?'Today · '+fmtD(k,1):k===addDays(TODAY,1)?'Tomorrow · '+fmtD(k,1):fmtD(k,1,k.slice(0,4)!==TODAY.slice(0,4));
+ let h=Object.keys(groups).sort().map(k=>head(dayName(k),groups[k].length)+groups[k].map(item).join('')).join('');
+ if(ongoing.length)h+=head('Ongoing exhibitions · open daily',ongoing.length)+ongoing.map(item).join('');
+ if(tba.length)h+=head('Dates to be announced',tba.length)+tba.map(item).join('');
+ $('#list').innerHTML=h||'<div class="empty">Nothing matches these filters. Try another date or clear the search.</div>';
+ const per={};all.forEach(e=>per[e.venue]=(per[e.venue]||0)+1);
+ for(const id in markers){const el=markers[id].getElement();if(!el)continue;const p=el.querySelector('.pin');const n=per[id]||0;
+  p.querySelector('b').textContent=n;p.classList.toggle('zero',!n);p.classList.toggle('sel',st.venue===id);
+  p.style.setProperty('--s',(24+Math.min(18,Math.sqrt(n)*3))+'px');markers[id].setZIndexOffset(st.venue===id?1000:n)}
+ if(map)requestAnimationFrame(declutter);
+}
+function declutter(){
+ const ps=Object.values(markers).map(m=>m.getElement()?.querySelector('.pin')).filter(Boolean);
+ ps.forEach(p=>p.classList.remove('hid'));
+ if(!map.getContainer().classList.contains('zl'))return;
+ ps.sort((x,y)=>(+y.querySelector('b').textContent)-(+x.querySelector('b').textContent));
+ const kept=ps.map(p=>p.querySelector('b').getBoundingClientRect());
+ for(const p of ps){const l=p.querySelector('.lbl').getBoundingClientRect();
+  const hit=kept.some(k=>!(l.right<k.left||l.left>k.right||l.bottom<k.top||l.top>k.bottom));
+  if(hit)p.classList.add('hid');else kept.push(l)}
+}
+
+function showDetail(id){
+ const e=D.events.find(x=>x.id===id);if(!e)return;const v=V[e.venue];
+ const occ=e.occ.map(o=>'<li class="'+(o[1]<TODAY?'past':'')+'"><span>'+esc(o[0]===o[1]?fmtD(o[0],1,1):fmtD(o[0],0,0)+' – '+fmtD(o[1],0,1))+(o[4]?' · '+esc(o[4]):'')+'</span><span class="t">'+esc(tr(o))+'</span></li>').join('');
+ const price=e.price?'From ₹'+e.price.toLocaleString('en-IN'):(e.ticketed===false?'Free':'');
+ const metro=(v.reach||[]).find(r=>/metro/i.test(r.mode||''));
+ const long=e.about.length>420;
+ $('#detail').innerHTML='<div class="dtop"><button class="back" id="back">← Back to list</button></div><div class="dbody">'+
+  '<span class="tag c-'+esc(e.cat)+'">'+esc(CATN[e.cat])+'</span><h2>'+esc(e.name)+'</h2>'+(e.org?'<p class="org">'+esc(e.org)+'</p>':'')+
+  '<h4>When</h4>'+(occ?'<ul class="when">'+occ+'</ul>':'<p>Dates to be announced.</p>')+
+  '<h4>Where</h4><p style="margin:0"><b>'+esc(v.name)+'</b><br>'+esc(v.address)+(v.approx?' <small>(location approximate)</small>':'')+'</p>'+
+  (metro?'<p style="font-size:14px;color:var(--mute);margin:6px 0 0">'+esc(metro.text)+'</p>':'')+
+  (price||e.pass_?'<h4>Tickets</h4><p style="margin:0">'+esc([price,e.pass_?'Included with the Biennale Pass':''].filter(Boolean).join(' · '))+'</p>':'')+
+  (e.artists.length?'<h4>Artists</h4><p style="margin:0">'+esc(e.artists.join(', '))+'</p>':'')+
+  (e.curators.length?'<h4>Curators</h4><p style="margin:0">'+esc(e.curators.join(', '))+'</p>':'')+
+  (e.about?'<h4>About</h4><div class="about'+(long?' clip':'')+'" id="ab">'+esc(e.about)+'</div>'+(long?'<button class="more" id="more">Read more</button>':''):'')+
+  '<div class="btns"><a class="btn" href="'+esc(BOOK+encodeURIComponent(v.id))+'" target="_blank" rel="noopener">Book on the Biennale site</a>'+
+  '<a class="btn alt" href="https://www.google.com/maps/dir/?api=1&destination='+v.lat+','+v.lng+'" target="_blank" rel="noopener">Directions</a>'+
+  (e.link?'<a class="btn alt" href="'+esc(e.link)+'" target="_blank" rel="noopener">Event page</a>':'')+'</div>'+
+  '<p class="note">From the official listing as of 7 Dec 2026. Timings can change.</p></div>';
+ const d=$('#detail');d.classList.add('open');d.setAttribute('aria-hidden','false');d.scrollTop=0;
+ $('#back').focus({preventScroll:true});
+ if(map)map.panTo([v.lat,v.lng]);
+}
+function closeDetail(){const d=$('#detail');d.classList.remove('open');d.setAttribute('aria-hidden','true')}
+function pickVenue(id){st.venue=st.venue===id?null:id;closeDetail();renderList();$('#list').scrollTop=0;
+ if(st.venue&&map)map.flyTo([V[id].lat,V[id].lng],Math.max(map.getZoom(),14),{duration:.5})}
+
+// events
+$('#q').addEventListener('input',e=>{st.q=e.target.value.trim().toLowerCase();renderList()});
+$('#fDate').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;st.d=b.dataset.d;$('#pick').value='';setPressed('#fDate','d',st.d);renderList()});
+$('#pick').addEventListener('change',e=>{if(!e.target.value)return;st.d='pick';st.pick=e.target.value;setPressed('#fDate','d','pick');renderList()});
+$('#fCat').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c;
+ if(st.cats.has(c)&&st.cats.size>1)st.cats.delete(c);else st.cats.add(c);
+ document.querySelectorAll('#fCat [data-c]').forEach(x=>x.setAttribute('aria-pressed',st.cats.has(x.dataset.c)));renderList()});
+$('#fTime').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;st.t=b.dataset.t;setPressed('#fTime','t',st.t);renderList()});
+function setPressed(sel,k,v){document.querySelectorAll(sel+' [data-'+k+']').forEach(x=>x.setAttribute('aria-pressed',x.dataset[k]===v))}
+$('#list').addEventListener('click',e=>{const b=e.target.closest('.ev');if(b)showDetail(b.dataset.id)});
+$('#vchip').addEventListener('click',e=>{if(e.target.closest('#clrv'))pickVenue(st.venue)});
+$('#detail').addEventListener('click',e=>{
+ if(e.target.closest('#back'))closeDetail();
+ if(e.target.closest('#more')){$('#ab').classList.remove('clip');e.target.remove()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDetail()});
+
+// map
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+const PAL={light:{park:'#d3e2c4',water:'#a8cde0',major:'#ffffff',primary:'#ffffff',secondary:'#f9f7f3',rail:'#b3aba0',metro:'#8a7cb8',stn:'#8a7cb8'},
+ dark:{park:'#1e2a21',water:'#1b3446',major:'#3a4049',primary:'#2f353d',secondary:'#262b32',rail:'#3d424a',metro:'#6c5f9a',stn:'#8a7cb8'}};
+const SPEC={park:{fill:1,w:0},water:{fill:1,w:0},river:{w:4,c:'water'},rail:{w:1,dash:'4 3'},secondary:{w:1.2},primary:{w:2.4},major:{w:3.6},metro:{w:1.6,op:.75}};
+const base={};
+function styleBase(){const P=PAL[isDark()?'dark':'light'];
+ for(const k in base){if(!SPEC[k])continue;const s=SPEC[k],c=P[s.c||k];base[k].setStyle(s.fill?{stroke:false,fill:true,fillColor:c,fillOpacity:1,fillRule:'nonzero'}:{color:c,weight:s.w,opacity:s.op||1,dashArray:s.dash||null})}
+ if(base._stn)base._stn.eachLayer(l=>l.setStyle({color:P.stn,fillColor:isDark()?'#111418':'#fff'}))}
+const shortName=n=>n.length<=26?n:n.split(/\s+/).filter(w=>/^[A-Z]/.test(w)).map(w=>w[0]).join('');
+function initMap(B){
+ $('#mload')?.remove();
+ map=L.map('map',{preferCanvas:true,zoomSnap:.5,minZoom:11,maxZoom:18,maxBounds:[[28.40,77.02],[28.78,77.42]]});
+ map.attributionControl.setPrefix(false);
+ map.attributionControl.addAttribution('Basemap © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · Events: indiabiennale.culture.gov.in');
+ const rnd=L.canvas({padding:.4});
+ for(const k of ['park','water','river','rail','secondary','primary','major','metro']){
+  const g=B[k]||[];const ll=g.map(line=>line.map(p=>[p[1],p[0]]));
+  base[k]=SPEC[k].fill?L.polygon(ll,{renderer:rnd,interactive:false}):L.polyline(ll,{renderer:rnd,interactive:false,lineCap:'round',lineJoin:'round'});
+  base[k].addTo(map)}
+ base._stn=L.layerGroup(Object.entries(B.stations||{}).map(([n,p])=>L.circleMarker([p[1],p[0]],{renderer:rnd,radius:2.5,weight:1.5,fillOpacity:1,interactive:false}).bindTooltip(n.replace(/ metro station/i,''),{permanent:true,direction:'right',className:'stn',offset:[4,0]}))).addTo(map);
+ styleBase();
+ new MutationObserver(styleBase).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',styleBase);
+ const pts=[];
+ for(const v of D.venues){
+  pts.push([v.lat,v.lng]);
+  const m=L.marker([v.lat,v.lng],{icon:L.divIcon({className:'vpin',iconSize:[0,0],html:'<div class="pin"><b>0</b><span class="lbl">'+esc(shortName(v.name))+'</span></div>'}),keyboard:true,title:v.name});
+  m.on('click',()=>pickVenue(v.id));m.addTo(map);markers[v.id]=m}
+ map.fitBounds(pts,{padding:[30,30]});
+ const lg=L.control({position:'bottomright'});lg.onAdd=()=>{const d=L.DomUtil.create('div','legend');d.innerHTML='<div><i style="background:'+PAL.light.metro+'"></i>Metro</div><div>Pin number = events matching filters</div>';return d};lg.addTo(map);
+ const zoomCls=()=>{const z=map.getZoom(),c=map.getContainer();c.classList.toggle('zl',z>=11.5);c.classList.toggle('zs',z>=15);spread();requestAnimationFrame(declutter)};
+ map.on('zoomend',zoomCls);zoomCls();renderList();
+}
+// nudge pins that overlap at the current zoom into a small ring
+function spread(){
+ const ids=Object.keys(markers),pt={};ids.forEach(id=>pt[id]=map.project(markers[id].getLatLng()));
+ const done=new Set();
+ for(const id of ids){if(done.has(id))continue;
+  const grp=ids.filter(j=>!done.has(j)&&pt[j].distanceTo(pt[id])<30);grp.forEach(j=>done.add(j));
+  grp.forEach((j,i)=>{const el=markers[j].getElement()?.querySelector('.pin');if(!el)return;
+   const r=grp.length>1?18+grp.length*2:0,a=-Math.PI/2+i*2*Math.PI/grp.length;
+   el.style.setProperty('--dx',(r*Math.cos(a)).toFixed(1)+'px');el.style.setProperty('--dy',(r*Math.sin(a)).toFixed(1)+'px')})}
+}
+
+Promise.all([fetch('events.json').then(r=>r.json()),fetch('base.json').then(r=>r.json()).catch(()=>({}))]).then(([ev,B])=>{
+ D=ev;D.venues.forEach(v=>V[v.id]=v);
+ D.events.forEach(e=>e._s=[e.name,e.org,V[e.venue].name,e.artists.join(' '),e.curators.join(' ')].join(' ').toLowerCase());
+ if(window.L)initMap(B);else{$('#mload').textContent='Map library failed to load; the list still works.';renderList()}
+}).catch(err=>{$('#count').textContent='Could not load events: '+err.message});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+[out:json][timeout:120];
+(
+ way["highway"~"^(motorway|trunk|primary|secondary)$"](28.48,77.13,28.69,77.31);
+ way["waterway"="river"](28.48,77.13,28.69,77.31);
+ relation["natural"="water"]["name"~"Yamuna",i](28.48,77.13,28.69,77.31);
+ way["natural"="water"](28.48,77.13,28.69,77.31);
+ way["leisure"~"^(park|garden)$"](28.48,77.13,28.69,77.31);
+ way["landuse"="forest"](28.48,77.13,28.69,77.31);
+ way["natural"="wood"](28.48,77.13,28.69,77.31);
+ way["railway"="subway"](28.48,77.13,28.69,77.31);
+ way["railway"~"^(light_rail|rail)$"]["usage"!="industrial"](28.48,77.13,28.69,77.31);
+ node["railway"="station"]["station"="subway"](28.48,77.13,28.69,77.31);
+ node["station"="subway"](28.48,77.13,28.69,77.31);
+);
+out geom;
